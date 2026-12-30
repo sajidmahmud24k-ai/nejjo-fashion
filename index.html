@@ -12,18 +12,19 @@
 <meta property="og:image" content="assets/banner-1.jpg">
 <link rel="stylesheet" href="assets/fonts/fonts.css">
 <link rel="stylesheet" href="style.css">
+<noscript><style>#loader{display:none!important}.reveal{opacity:1!important;transform:none!important}</style></noscript>
 </head>
 <body>
 <div id="scrollProgress" aria-hidden="true"><i></i></div>
 
 <!-- Loading screen: full logo + shine + progress (CSS animation) -->
 <div id="loader" class="loader" aria-hidden="true">
-  <div class="loader-logo"><video id="loaderVideo" src="assets/logo-loading.mp4" poster="assets/logo-poster.jpg" width="640" height="360" autoplay muted loop playsinline></video><img class="loader-fallback" src="assets/logo-small.png" alt="Nejjo Fashion logo" width="192" height="192"><span class="loader-shine"></span></div>
+  <div class="loader-logo"><video id="loaderVideo" data-src="assets/logo-loading.mp4" poster="assets/logo-poster.jpg" width="640" height="360" muted loop playsinline preload="none" aria-hidden="true" tabindex="-1"></video><img class="loader-fallback" src="assets/logo-small.png" alt="Nejjo Fashion logo" width="192" height="192"><span class="loader-shine"></span></div>
   <div class="loader-name">Nejjo Fashion</div>
-  <div class="loader-slogan">প্রিমিয়াম পোশাক, সবার জন্য</div>
+  <div class="loader-slogan">সাজে সাজুক <span class="slogan-gold">বাংলাদেশ</span></div>
   <div class="loader-bar"><i></i></div>
 </div>
-<button id="toTop" class="to-top" onclick="window.scrollTo({top:0,behavior:'smooth'})" aria-label="Back to top">↑</button>
+<button id="toTop" class="to-top" onclick="window.scrollTo({top:0,behavior:matchMedia('(prefers-reduced-motion: reduce)').matches?'auto':'smooth'})" aria-label="Back to top">↑</button>
 
 <!-- উপরের ছোট বার -->
 <div class="topbar" id="topbar"></div>
