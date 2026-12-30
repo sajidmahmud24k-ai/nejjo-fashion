@@ -32,14 +32,68 @@ const validEmail = v => /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(String(v || "").tri
 const codeKey = v => bnNum(v).toLowerCase().replace(/[^a-z0-9]/g, "");
 function productMatchesQuery(p, q){
   const nq = norm(q); if (!nq) return true;
-  const hay = norm(p.bn + " " + p.en + " " + (p.kw || "") + " " + (p.code || "") + " " +
-    (CATEGORIES.find(c => c.id === p.cat) || {}).bn + " " + (CATEGORIES.find(c => c.id === p.cat) || {}).en);
+  const catNames = CATEGORIES.filter(c => (p.cats || [p.cat]).includes(c.id))
+    .map(c => c.bn + " " + c.en).join(" ");
+  const hay = norm(p.bn + " " + p.en + " " + (p.kw || "") + " " + (p.code || "") + " " + catNames);
   if (hay.includes(nq)) return true;
   const ck = codeKey(q), pk = codeKey(p.code || "");
   return !!ck && (pk === ck || pk.endsWith(ck) || ck === pk.replace(/^nf/, ""));
 }
 const discountPct = p => (p.old && p.old > p.price) ? Math.round((1 - p.price / p.old) * 100) : 0;
 const closeLabel = () => S.lang === "bn" ? "বন্ধ করুন" : "Close";
+// ছবির আসল মাপ (width/height attribute) — load-এর সময় layout লাফাবে না (CLS)
+function imgWH(src){
+  const x = String(src || "");
+  const exact = { "assets/logo-full.png":[2128,2128], "assets/logo-white.png":[2128,2128],
+    "assets/logo-small.png":[192,192], "assets/logo-white-small.png":[192,192],
+    "assets/banner-1.jpg":[1200,1800], "assets/banner-2.jpg":[1200,800],
+    "assets/banner-3.jpg":[1200,800], "assets/banner-4.jpg":[1200,799],
+    "assets/cat-jamdani.jpg":[1200,800], "assets/cat-silk.jpg":[1200,800],
+    "assets/cat-bridal.jpg":[1200,1800], "assets/cat-kurti.jpg":[1120,2240],
+    "assets/cat-three.jpg":[1120,2240], "assets/logo.jpg":[1200,1538] };
+  let wh = exact[x];
+  if (!wh && /crops\/p\d+-detail\.jpg$/.test(x)) wh = [560,560];
+  else if (!wh && /crops\//.test(x)) wh = [560,700];
+  else if (!wh && /detail-\d+\.jpg$/.test(x)) wh = [1200,800];
+  else if (!wh && /product-(06|07|17|19)\.jpg$/.test(x)) wh = [1200,1800];
+  else if (!wh && /product-(11|12|13)\.jpg$/.test(x)) wh = [1200,800];
+  else if (!wh && /product-(14|15|16|18|20)\.jpg$/.test(x)) wh = [1200,1600];
+  else if (!wh && /product-\d+\.jpg$/.test(x)) wh = [1120,2240];
+  else if (!wh && /men-(hoodie|panjabi|pant|tshirt-[12])/.test(x)) wh = [794,794];
+  else if (!wh && /(men-|women-)/.test(x)) wh = [760,760];
+  if (!wh) wh = [560,700];
+  return ` width="${wh[0]}" height="${wh[1]}"`;
+}
+// size-এর ভাষা (শাড়ির ১২ হাত EN mode-এ 12 haat)
+const sizeLabel = v => S.lang === "bn" ? v
+  : String(v).replace("১২", "12").replace("হাত", "haat");
+// Demo order-এর নাম/ঠিকানা EN mode-এ English-এ
+const demoName = o => (S.lang === "en" && o && o.demo)
+  ? String(o.name).replace("Demo ক্রেতা ১", "Demo Customer 1")
+      .replace("Demo ক্রেতা ২", "Demo Customer 2").replace("Demo ক্রেতা ৩", "Demo Customer 3")
+      .replace("দোকানের ক্রেতা (POS Demo)", "Shop customer (POS Demo)") : (o ? o.name : "");
+const demoAddr = o => (S.lang === "en" && o && o.demo)
+  ? String(o.address).replace("Demo ঠিকানা, ঢাকা", "Demo address, Dhaka")
+      .replace("Demo ঠিকানা, চট্টগ্রাম", "Demo address, Chattogram")
+      .replace("Demo ঠিকানা, খুলনা", "Demo address, Khulna")
+      .replace("দোকান থেকে কেনা (POS)", "Bought in store (POS)") : (o ? o.address : "");
+const DISTRICT_EN = { "ঢাকা":"Dhaka","গাজীপুর":"Gazipur","নারায়ণগঞ্জ":"Narayanganj","টাঙ্গাইল":"Tangail",
+  "কিশোরগঞ্জ":"Kishoreganj","মানিকগঞ্জ":"Manikganj","মুন্সীগঞ্জ":"Munshiganj","নরসিংদী":"Narsingdi",
+  "ফরিদপুর":"Faridpur","গোপালগঞ্জ":"Gopalganj","মাদারীপুর":"Madaripur","রাজবাড়ী":"Rajbari","শরীয়তপুর":"Shariatpur",
+  "চট্টগ্রাম":"Chattogram","কক্সবাজার":"Cox's Bazar","কুমিল্লা":"Cumilla","ব্রাহ্মণবাড়িয়া":"Brahmanbaria",
+  "চাঁদপুর":"Chandpur","নোয়াখালী":"Noakhali","ফেনী":"Feni","লক্ষ্মীপুর":"Lakshmipur","রাঙ্গামাটি":"Rangamati",
+  "খাগড়াছড়ি":"Khagrachhari","বান্দরবান":"Bandarban","খুলনা":"Khulna","যশোর":"Jashore","সাতক্ষীরা":"Satkhira",
+  "বাগেরহাট":"Bagerhat","নড়াইল":"Narail","মাগুরা":"Magura","ঝিনাইদহ":"Jhenaidah","কুষ্টিয়া":"Kushtia",
+  "চুয়াডাঙ্গা":"Chuadanga","মেহেরপুর":"Meherpur","রাজশাহী":"Rajshahi","বগুড়া":"Bogura","পাবনা":"Pabna",
+  "সিরাজগঞ্জ":"Sirajganj","নাটোর":"Natore","জয়পুরহাট":"Joypurhat","নওগাঁ":"Naogaon","চাঁপাইনবাবগঞ্জ":"Chapai Nawabganj",
+  "বরিশাল":"Barishal","পটুয়ালখালী":"Patuakhali","পটুয়াখালী":"Patuakhali","পিরোজপুর":"Pirojpur","ঝালকাঠি":"Jhalokathi","বরগুনা":"Barguna","ভোলা":"Bhola",
+  "সিলেট":"Sylhet","মৌলভীবাজার":"Moulvibazar","হবিগঞ্জ":"Habiganj","সুনামগঞ্জ":"Sunamganj",
+  "রংপুর":"Rangpur","দিনাজপুর":"Dinajpur","গাইবান্ধা":"Gaibandha","কুড়িগ্রাম":"Kurigram",
+  "লালমনিরহাট":"Lalmonirhat","নীলফামারী":"Nilphamari","পঞ্চগড়":"Panchagarh","ঠাকুরগাঁও":"Thakurgaon",
+  "ময়মনসিংহ":"Mymensingh","জামালপুর":"Jamalpur","নেত্রকোণা":"Netrokona","শেরপুর":"Sherpur","অন্যান্য":"Other" };
+const districtLabel = d => S.lang === "bn" ? d : (DISTRICT_EN[d] || d);
+// পাশে আরো আছে বোঝানোর তির-ইশারা (scroll row-র ডান ধারে আটকে থাকে)
+const scrollHint = () => `<span class="scroll-hint" aria-hidden="true" style="position:sticky;right:2px;flex:0 0 auto;z-index:2;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:rgba(3,71,70,.88);color:#fff;font-size:18px;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.25);pointer-events:none">›</span>`;
 // Enter/Space দিয়ে div-card চালু করা (keyboard ব্যবহারকারীর জন্য)
 const keyAct = fn => `tabindex="0" role="button" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${fn}}"`;
 // order ID: সময় + counter + random, আগের order-এর সঙ্গে মিললে আবার বানায়
@@ -79,11 +133,7 @@ const L = {
     newsBtn:"যোগ দিন", newsOk:"ধন্যবাদ! Email যোগ হয়েছে  (Demo)",
     trust:[["","ক্যাশ অন ডেলিভারি","পণ্য হাতে পেয়ে টাকা দিন"],["","সারা দেশে ডেলিভারি","ঢাকায় ৳70, বাইরে ৳120"],
            ["","সহজ অর্ডার","Account লাগে না, নাম-মোবাইল-ঠিকানাই যথেষ্ট"],["","দেখে নেওয়ার সুযোগ","Delivery-র সামনে পণ্য দেখে টাকা দিন"]],
-    slides:[["থ্রি পিস","নতুন কালেকশন এসেছে","আরাম আর আভিজাত্য একসঙ্গে, প্রতিদিনের সাজে premium ভাব।","থ্রি পিস দেখুন","three"],
-            ["শাড়ি কালেকশন","ঐতিহ্যের ছোঁয়া, আজকের সাজে","জামদানি ও সিল্ক শাড়িতে বিশেষ ছাড় চলছে।","শাড়ি দেখুন","saree"],
-            ["পাঞ্জাবি","উৎসবের সাজে প্রিমিয়াম পাঞ্জাবি","নরম কাপড়, যত্নে করা embroidery, সারা দেশে ক্যাশ অন ডেলিভারি।","পাঞ্জাবি দেখুন","panjabi"],
-            ["হুডি ও গেঞ্জি","প্রতিদিনের আরাম, প্রিমিয়াম ফিট","গেঞ্জি ও হুডিতে নতুন রং এসেছে — মাত্র ৳590 থেকে।","কালেকশন দেখুন","hoodie"],
-            ["সীমিত অফার","২টা পণ্য কিনলেই delivery ফ্রি","সারা দেশে প্রযোজ্য। WELCOME10 coupon-এ আরো ১০% ছাড়!","অফার দেখুন","all"]],
+    slides: BANNER_SLIDES.bn.map((x, i) => i === 4 ? [...x.slice(0, 4), "offer"] : x),
     offer1:["২টা কিনলেই delivery ফ্রি","২টা বা তার বেশি পণ্য কিনলে delivery charge সম্পূর্ণ ফ্রি। সারা দেশে প্রযোজ্য।"],
     offer2:["বিকাশ / নগদ / কার্ড","অগ্রিম payment-এর ব্যবস্থা আছে। WELCOME10 coupon-এ ১০% ছাড়!"],
     statCust:"পণ্য বিক্রি (Demo)", statProd:"পণ্যের সংগ্রহ", statRate:"গড় রেটিং"
@@ -112,11 +162,7 @@ const L = {
     newsBtn:"Join", newsOk:"Thank you! Email added  (Demo)",
     trust:[["","Cash on Delivery","Pay when you receive"],["","Nationwide Delivery","Dhaka ৳70, outside ৳120"],
            ["","Easy Order","No account needed — name, mobile, address"],["","Check Before Pay","Inspect the product at delivery"]],
-    slides:[["Three Piece","New Collection Arrived","Comfort and elegance together, premium everyday look.","View Three Piece","three"],
-            ["Saree Collection","Heritage, Styled for Today","Special discounts on Jamdani and silk sarees.","View Sarees","saree"],
-            ["Panjabi","Premium Panjabi for Festivals","Soft fabric, careful embroidery, cash on delivery nationwide.","View Panjabi","panjabi"],
-            ["Hoodie & T-Shirt","Everyday Comfort, Premium Fit","New colours in tees and hoodies — from only ৳590.","View Collection","hoodie"],
-            ["Limited Offer","Free Delivery on 2+ Items","Nationwide. Plus 10% off with WELCOME10!","View Offers","all"]],
+    slides: BANNER_SLIDES.en.map((x, i) => i === 4 ? [...x.slice(0, 4), "offer"] : x),
     offer1:["Free Delivery on 2+ Items","Free delivery charge on orders of 2 or more items, nationwide."],
     offer2:["bKash / Nagad / Card","Advance payment available. Use WELCOME10 for 10% off!"],
     statCust:"Items sold (Demo)", statProd:"Products", statRate:"Average rating"
@@ -124,28 +170,39 @@ const L = {
 };
 
 /* ---------- State (browser-এ save থাকে) ---------- */
-const seedOrders = [
-  { id:"DEMO-1001", name:"Demo ক্রেতা ১", phone:"01700000001", address:"Demo ঠিকানা, ঢাকা", area:"in",
-    items:[{id:1,qty:1,price:2450}], total:2520, pay:"cod", status:2, date:"Demo", demo:true },
-  { id:"DEMO-1002", name:"Demo ক্রেতা ২", phone:"01700000002", address:"Demo ঠিকানা, চট্টগ্রাম", area:"out",
-    items:[{id:9,qty:2,price:950}], total:1900, pay:"bkash", status:1, date:"Demo", demo:true },
-  { id:"DEMO-1003", name:"Demo ক্রেতা ৩", phone:"01700000003", address:"Demo ঠিকানা, খুলনা", area:"out",
-    items:[{id:10,qty:1,price:1650}], total:1770, pay:"cod", status:3, date:"Demo", demo:true }
-];
+const seedOrders = JSON.parse(JSON.stringify(DEMO_SEED_ORDERS));
 const S = {
   lang: store.get("lang", "bn"),
   view: "home", infoKind: "about", productId: null, adminTab: "dash",
-  products: (() => { const saved = store.get("products_v6", null);
-    if (!saved) return JSON.parse(JSON.stringify(PRODUCTS));
-    const ids = new Set(saved.map(x => x.id));
-    PRODUCTS.forEach(x => { if (!ids.has(x.id)) saved.push(JSON.parse(JSON.stringify(x))); });
-    saved.forEach(x => { const fresh = PRODUCTS.find(y => y.id === x.id);
-      if (fresh){ x.gender = fresh.gender; x.season = fresh.season; x.code = fresh.code; x.img = fresh.img; x.gallery = fresh.gallery; x.kw = fresh.kw; } });
-    return saved; })(),
+  // Round 7: পুরনো products_v6 আর পড়া হয় না (নতুন data ঢাকতে পারবে না)।
+  // products_v7 থাকলেও data.js-এর fresh তথ্যই জেতে; শুধু admin নিজে
+  // বদলানো (_edited) দাম/stock আর admin-এর যোগ করা নতুন product থাকে।
+  products: (() => { try { localStorage.removeItem("fs_products_v6"); } catch(e) {}
+    const saved = store.get("products_v7", null);
+    if (!saved || !Array.isArray(saved) || !saved.length) return JSON.parse(JSON.stringify(PRODUCTS));
+    const freshById = new Map(PRODUCTS.map(x => [x.id, x]));
+    const merged = saved.map(x => { const f = freshById.get(x.id);
+      if (!f) return x; // admin-এর যোগ করা product
+      const m = JSON.parse(JSON.stringify(f));
+      if (x._edited){ m.price = x.price; m.old = x.old; m.stock = x.stock; m._edited = true; }
+      return m; });
+    const ids = new Set(merged.map(x => x.id));
+    PRODUCTS.forEach(x => { if (!ids.has(x.id)) merged.push(JSON.parse(JSON.stringify(x))); });
+    return merged; })(),
   cart: store.get("cart", []),
   wishlist: store.get("wishlist", []),
   coupon: store.get("coupon", null),
-  orders: store.get("orders", null) || seedOrders,
+  // Seed order-ও নতুন: পুরনো orders থেকে শুধু আসল (demo নয়) order থাকে,
+  // DEMO-1001/2/3 সবসময় DEMO_SEED_ORDERS-এর মেলানো দামে আসে।
+  orders: (() => { const saved = store.get("orders_v7", null);
+    if (saved && Array.isArray(saved)) return saved;
+    const old = store.get("orders", null);
+    try { localStorage.removeItem("fs_orders"); } catch(e) {}
+    if (old && Array.isArray(old)){
+      const demoIds = new Set(DEMO_SEED_ORDERS.map(o => o.id));
+      return [...JSON.parse(JSON.stringify(DEMO_SEED_ORDERS)), ...old.filter(o => !demoIds.has(o.id))];
+    }
+    return JSON.parse(JSON.stringify(DEMO_SEED_ORDERS)); })(),
   myReviews: store.get("myReviews", {}),
   user: store.get("user", null),
   settings: Object.assign({ aiOn:true, aiGreeting:"", deliveryIn:70, deliveryOut:120,
@@ -170,8 +227,9 @@ const pName = p => S.lang === "bn" ? p.bn : p.en;
 const colorName = c => S.lang === "bn" ? c : colorEn(c);
 const catName = id => { const c = CATEGORIES.find(c => c.id === id); return c ? c[S.lang] : id; };
 const findP = id => S.products.find(p => p.id === Number(id));
-const saveAll = () => { store.set("products_v6", S.products); store.set("cart", S.cart);
-  store.set("wishlist", S.wishlist); store.set("coupon", S.coupon); store.set("orders", S.orders);
+const saveAll = () => { store.set("products_v7", S.products); store.set("cart", S.cart);
+  try { localStorage.removeItem("fs_products_v6"); localStorage.removeItem("fs_orders"); } catch(e) {}
+  store.set("wishlist", S.wishlist); store.set("coupon", S.coupon); store.set("orders_v7", S.orders);
   store.set("myReviews", S.myReviews); store.set("user", S.user); store.set("settings", S.settings);
   store.set("lang", S.lang); store.set("coForm", S.coForm); store.set("pos", S.pos);
   store.set("compare", S.compare); store.set("recent", S.recent);
@@ -243,9 +301,9 @@ const IC = {
   eye:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>'
 };
 const socialLinks = () => `
-  <a class="soc tap44 soc-fb" href="https://facebook.com" target="_blank" rel="noopener" aria-label="Facebook (Demo link)">${IC.fb}</a>
-  <a class="soc tap44 soc-ig" href="https://instagram.com" target="_blank" rel="noopener" aria-label="Instagram (Demo link)">${IC.ig}</a>
-  <a class="soc tap44 soc-wa" href="https://wa.me/8801000000000" target="_blank" rel="noopener" aria-label="WhatsApp (Demo link)">${IC.wa}</a>
+  <a class="soc tap44 soc-fb" href="${STORE_INFO.facebook}" target="_blank" rel="noopener" aria-label="Facebook (Demo link)">${IC.fb}</a>
+  <a class="soc tap44 soc-ig" href="${STORE_INFO.instagram}" target="_blank" rel="noopener" aria-label="Instagram (Demo link)">${IC.ig}</a>
+  <a class="soc tap44 soc-wa" href="${STORE_INFO.whatsapp}" target="_blank" rel="noopener" aria-label="WhatsApp (Demo link)">${IC.wa}</a>
   <a class="soc tap44 soc-ms" href="https://m.me" target="_blank" rel="noopener" aria-label="Messenger (Demo link)">${IC.ms}</a>
   <a class="soc tap44 soc-yt" href="https://youtube.com" target="_blank" rel="noopener" aria-label="YouTube (Demo link)">${IC.yt}</a>`;
 
@@ -255,12 +313,12 @@ function renderChrome(){
   $("#topbar").innerHTML = `<div class="topbar-in">
     <div class="topbar-slogan"><span class="slogan-full">${bn ? "প্রিমিয়াম পোশাক, সবার জন্য" : "Premium clothing for everyone"}</span><span class="slogan-short">${bn ? "প্রিমিয়াম পোশাক" : "Premium fashion"}</span>
       <span class="topbar-sep">•</span><span class="topbar-cod">${bn ? "সারা দেশে ক্যাশ অন ডেলিভারি" : "Cash on delivery nationwide"}</span></div>
-    <div class="topbar-right"><a class="topbar-phone tap44" href="https://wa.me/8801000000000" target="_blank" rel="noopener" title="${bn ? "Demo নম্বর — আসল নম্বর পরে বসবে" : "Demo number — real number coming later"}" aria-label="${bn ? "WhatsApp-এ অর্ডার করুন (Demo নম্বর)" : "Order on WhatsApp (demo number)"}">${IC.wa}<span>${bn ? "WhatsApp-এ অর্ডার করুন" : "Order on WhatsApp"}</span></a>${socialLinks()}</div></div>`;
+    <div class="topbar-right"><a class="topbar-phone tap44" href="${STORE_INFO.whatsapp}" target="_blank" rel="noopener" title="${bn ? STORE_INFO.phoneNote : STORE_INFO.phoneNoteEn}" aria-label="${bn ? "WhatsApp-এ অর্ডার করুন (Demo নম্বর)" : "Order on WhatsApp (demo number)"}">${IC.wa}<span>${bn ? "WhatsApp-এ অর্ডার করুন" : "Order on WhatsApp"}</span></a>${socialLinks()}</div></div>`;
   const cc = cartCount();
   $("#header").innerHTML = `
     <div class="header-in">
       <a class="brand" href="#" onclick="go('home');return false" aria-label="Nejjo Fashion home">
-        <span class="logo-full"><img src="assets/logo-full.png" alt="Nejjo Fashion logo"></span>
+        <span class="logo-full"><img src="assets/logo-small.png" alt="Nejjo Fashion logo" width="192" height="192"></span>
         <span class="brand-name">Nejjo Fashion<small>${bn ? "প্রিমিয়াম পোশাক • বাংলাদেশ" : "PREMIUM FASHION • BANGLADESH"}</small></span>
         <span class="demo-badge" title="${bn ? "এটি Demo website — আসল দোকানের তথ্য পরে বসবে" : "Demo website — real shop details coming later"}">DEMO</span>
       </a>
@@ -271,7 +329,7 @@ function renderChrome(){
             aria-label="${bn ? "পণ্য খুঁজুন — নাম বা কোড" : "Search products by name or code"}"
             placeholder="${t("searchPh")}" value="${esc(S.shop.q)}"
             oninput="predictSearch(this)" onfocus="predictSearch(this)" onkeydown="predictKey(event,this)">
-          <button type="submit" aria-label="${t("search")}">${IC.search}<span>${t("search")}</span></button>
+          <button type="submit" class="tap44" aria-label="${t("search")}">${IC.search}<span>${t("search")}</span></button>
         </form>
         <div class="predict" id="predict" role="listbox" aria-label="${bn ? "খোঁজার ফলাফল" : "Search suggestions"}"></div>
       </div>
@@ -290,45 +348,47 @@ function renderChrome(){
           aria-label="${bn ? "পণ্য খুঁজুন — নাম বা কোড" : "Search products by name or code"}"
           placeholder="${t("searchPh")}" value="${esc(S.shop.q)}"
           oninput="predictSearch(this)" onfocus="predictSearch(this)" onkeydown="predictKey(event,this)">
-        <button type="submit" aria-label="${t("search")}">${IC.search}</button>
+        <button type="submit" class="tap44" aria-label="${t("search")}">${IC.search}</button>
       </form>
       <div class="predict" id="predictM" role="listbox" aria-label="${bn ? "খোঁজার ফলাফল" : "Search suggestions"}"></div>
     </div>`;
   const women = ["saree","three","kurti","gown","bridal","silk"];
   const men = ["panjabi","tshirt","hoodie","pant","pajama","winter","summer"];
-  const megaCol = (title, ids) => `<div class="mega-col"><h4>${title}</h4>${ids.map(id => {
+  const megaCol = (title, ids) => `<div class="mega-col"><p class="mega-title" style="font-family:var(--serif);color:var(--primary);margin:0 0 8px;font-size:16px;font-weight:700">${title}</p>${ids.map(id => {
     const c = CATEGORIES.find(x => x.id === id); if (!c) return "";
-    return `<a class="tap44" href="#" onclick="openShop('${id}');return false"><img src="${c.img}" alt="${esc(c[S.lang])}">${esc(c[S.lang])}
-      <small>${S.products.filter(p => p.cat === id).length}</small></a>`; }).join("")}</div>`;
+    return `<a class="tap44" href="#" onclick="openShop('${id}');return false"><img src="${c.img}"${imgWH(c.img)} alt="${esc(c[S.lang])}">${esc(c[S.lang])}
+      <small>${S.products.filter(p => productInCat(p, id)).length}</small></a>`; }).join("")}</div>`;
   const pills = [{ id:"all", bn:t("all"), en:t("all") }, ...CATEGORIES];
-  $("#catnav").innerHTML = `<div class="catnav-in">
+  $("#catnav").innerHTML = `<div class="catnav-in" role="region" aria-label="${bn ? "ক্যাটাগরি মেনু — পাশে স্ক্রল করে আরো দেখুন" : "Category menu — scroll sideways for more"}">
     <div class="mega-wrap"><button class="cat-pill mega-btn tap44" aria-haspopup="true" aria-expanded="false" onclick="toggleMega(this)">${IC.grid} ${bn ? "সব ক্যাটাগরি" : "All Categories"}</button>
       <div class="mega-menu">${megaCol(bn ? "মহিলাদের পোশাক" : "Women", women)}${megaCol(bn ? "পুরুষদের পোশাক" : "Men", men)}
-        <div class="mega-col mega-offer"><h4>${bn ? "বিশেষ অফার" : "Offers"}</h4>
+        <div class="mega-col mega-offer"><p class="mega-title" style="font-family:var(--serif);color:var(--primary);margin:0 0 8px;font-size:16px;font-weight:700">${bn ? "বিশেষ অফার" : "Offers"}</p>
           <a class="tap44" href="#" onclick="openOffer();return false">${IC.cash} ${bn ? "সীমিত সময়ের অফার" : "Limited-time offers"}</a>
           <a class="tap44" href="#" onclick="applyOfferCoupon();return false">${IC.shield} WELCOME10 — ${bn ? "১০% ছাড়" : "10% off"}</a>
           <a class="tap44" href="#" onclick="go('track');return false">${IC.pin} ${t("track")}</a></div>
       </div></div>
     ${pills.map(c => `<button class="cat-pill tap44 ${S.view === "shop" && S.shop.cat === c.id ? "active" : ""}"
-      onclick="openShop('${c.id}')">${esc(c[S.lang] || c.bn)}</button>`).join("")}
+      ${S.view === "shop" && S.shop.cat === c.id ? 'aria-current="page"' : ""} onclick="openShop('${c.id}')">${esc(c[S.lang] || c.bn)}</button>`).join("")}
     <span class="catnav-spacer"></span>
-    <button class="cat-pill dash-pill tap44" onclick="go('host')">${IC.home} Host</button>
-    <button class="cat-pill dash-pill tap44" onclick="go('admin')">${IC.grid} Admin</button>
-    <button class="cat-pill dash-pill tap44" onclick="go('delivery')">${IC.truck} Delivery</button>
-    <button class="cat-pill dash-pill tap44" onclick="go('cashier')">${IC.cash} Cashier</button>
+    <button class="cat-pill dash-pill tap44" ${S.view === "host" ? 'aria-current="page"' : ""} onclick="go('host')">${IC.home} ${bn ? "হোস্ট" : "Host"}</button>
+    <button class="cat-pill dash-pill tap44" ${S.view === "admin" ? 'aria-current="page"' : ""} onclick="go('admin')">${IC.grid} ${bn ? "অ্যাডমিন" : "Admin"}</button>
+    <button class="cat-pill dash-pill tap44" ${S.view === "delivery" ? 'aria-current="page"' : ""} onclick="go('delivery')">${IC.truck} ${bn ? "ডেলিভারি" : "Delivery"}</button>
+    <button class="cat-pill dash-pill tap44" ${S.view === "cashier" ? 'aria-current="page"' : ""} onclick="go('cashier')">${IC.cash} ${bn ? "ক্যাশিয়ার" : "Cashier"}</button>
+    ${scrollHint()}
   </div>`;
   $("#footer").innerHTML = `
+    <h2 style="position:absolute;left:-9999px">${bn ? "নিচের অংশ" : "Footer"}</h2>
     <div class="footer-in">
       <div>
         <a class="brand footer-brand" href="#" onclick="go('home');return false">
-          <span class="logo-full big"><img src="assets/logo-white.png" alt="Nejjo Fashion logo"></span>
+          <span class="logo-full big"><img src="assets/logo-white-small.png" alt="Nejjo Fashion logo" width="192" height="192"></span>
           <span class="brand-name">Nejjo Fashion
           <small>${bn ? "প্রিমিয়াম পোশাক, সবার জন্য" : "Premium clothing for everyone"}</small></span></a>
-        <p style="margin-top:13px;font-size:14.5px">${bn
+        <p style="margin-top:12px;font-size:15px">${bn
           ? "শাড়ি, থ্রি পিস, পাঞ্জাবি, গেঞ্জি, হুডি ও প্যান্ট — প্রিমিয়াম পোশাকের বিশ্বস্ত ঠিকানা। সারা দেশে ক্যাশ অন ডেলিভারি।"
           : "Saree, three piece, panjabi, t-shirt, hoodie and pant — your trusted premium clothing store. Cash on delivery nationwide."}</p>
         <div class="footer-social">${socialLinks()}</div>
-        <div class="pay-chips" role="list" aria-label="${bn ? "Payment-এর উপায়" : "Payment methods"}"><span role="listitem" class="pay-cod" aria-label="Cash on Delivery">COD</span><span role="listitem" class="pay-bkash" style="color:#E2136E;font-weight:800"><i style="background:#E2136E"></i>bKash</span><span role="listitem" class="pay-nagad" style="color:#EE4023;font-weight:800"><i style="background:#EE4023"></i>Nagad</span><span role="listitem" class="pay-visa" style="color:#1A1F71;font-weight:800;font-style:italic">VISA</span><span role="listitem" class="pay-mc"><i style="background:#EB001B"></i><i style="background:#F79E1B"></i>Mastercard</span></div>
+        <div class="pay-chips" role="list" aria-label="${bn ? "Payment-এর উপায়" : "Payment methods"}"><span role="listitem" class="pay-cod" aria-label="Cash on Delivery">COD</span><span role="listitem" class="pay-bkash pay-chip-aa"><i style="background:#E2136E"></i>bKash</span><span role="listitem" class="pay-nagad pay-chip-aa"><i style="background:#EE4023"></i>Nagad</span><span role="listitem" class="pay-visa" style="color:#1A1F71;font-weight:800;font-style:italic">VISA</span><span role="listitem" class="pay-mc"><i style="background:#EB001B"></i><i style="background:#F79E1B"></i>Mastercard</span></div>
       </div>
       <div><h3>${bn ? "কেনাকাটা" : "Shopping"}</h3>
         <a class="tap44" href="#" onclick="openShop('all');return false">${t("all")}</a>
@@ -343,16 +403,17 @@ function renderChrome(){
         <a class="tap44" href="#" onclick="goInfo('privacy');return false">${bn ? "গোপনীয়তা নীতি" : "Privacy Policy"}</a>
         <a class="tap44" href="#" onclick="goInfo('return');return false">${bn ? "ফেরত / বদলি (Return / Exchange)" : "Return / Exchange"}</a>
         <a class="tap44" href="#" onclick="goInfo('journal1');return false">${bn ? "সাজের টিপস (Journal)" : "Style Journal"}</a>
-        <a class="tap44" href="#" onclick="go('host');return false">${IC.home} Host Dashboard</a>
-        <a class="tap44" href="#" onclick="go('admin');return false">${IC.grid} Admin / Order Management</a>
-        <a class="tap44" href="#" onclick="go('delivery');return false">${IC.truck} Delivery Man Dashboard</a>
-        <a class="tap44" href="#" onclick="go('cashier');return false">${IC.cash} Cashier / POS</a></div>
+        <a class="tap44" href="#" onclick="go('host');return false">${IC.home} ${bn ? "হোস্ট ড্যাশবোর্ড" : "Host Dashboard"}</a>
+        <a class="tap44" href="#" onclick="go('admin');return false">${IC.grid} ${bn ? "অ্যাডমিন / অর্ডার ব্যবস্থাপনা" : "Admin / Order Management"}</a>
+        <a class="tap44" href="#" onclick="go('delivery');return false">${IC.truck} ${bn ? "ডেলিভারি ম্যান ড্যাশবোর্ড" : "Delivery Man Dashboard"}</a>
+        <a class="tap44" href="#" onclick="go('cashier');return false">${IC.cash} ${bn ? "ক্যাশিয়ার / POS" : "Cashier / POS"}</a></div>
       <div><h3>${bn ? "যোগাযোগ" : "Contact"}</h3>
-        <p style="font-size:14.5px"><a class="tap44" href="https://wa.me/8801000000000" target="_blank" rel="noopener">${bn ? "কল / WhatsApp" : "Call / WhatsApp"}: 01XXX-XXXXXX <small>(Demo)</small></a><br>
-         hello@nejjofashion.example <small>(Demo)</small><br>
-         ${bn ? "ঢাকা, বাংলাদেশ (আসল ঠিকানা পরে বসবে)" : "Dhaka, Bangladesh (real address coming later)"}<br>
-         ${bn ? "প্রতিদিন সকাল ৯টা – রাত ১০টা" : "Every day, 9 AM – 10 PM"}</p>
-        <p style="margin-top:11px;font-size:13px;color:#9DBFB4">${bn
+        <p style="font-size:15px"><a class="tap44" href="${STORE_INFO.whatsapp}" target="_blank" rel="noopener">${bn ? "কল / WhatsApp" : "Call / WhatsApp"}: ${STORE_INFO.phoneDisplay} <small>(${bn ? STORE_INFO.phoneNote : STORE_INFO.phoneNoteEn})</small></a><br>
+         ${STORE_INFO.email} <small>(${STORE_INFO.emailNote})</small><br>
+         ${bn ? STORE_INFO.addressBn : STORE_INFO.addressEn}<br>
+         ${bn ? STORE_INFO.hoursBn : STORE_INFO.hoursEn}<br>
+         <small>${bn ? STORE_INFO.socialNoteBn : STORE_INFO.socialNoteEn}</small></p>
+        <p style="margin-top:12px;font-size:13px;color:#9DBFB4">${bn
           ? "এটি একটি Demo website — আসল দোকানের নাম, নম্বর, social link ও ঠিকানা পরে বসবে।"
           : "This is a Demo website — real shop name, number, social links and address will be added later."}</p></div>
     </div>
@@ -360,7 +421,7 @@ function renderChrome(){
   const bb = [["home",IC.home,t("home")],["shop",IC.grid,t("shop")],["cart",IC.cart,t("cart")],
               ["chat",IC.chat,S.lang === "bn" ? "AI সহকারী" : "AI Chat"],["account",IC.user,t("account")]];
   $("#bottombar").innerHTML = bb.map(([v, ic, label]) =>
-    `<button class="tap44 ${S.view === v ? "active" : ""}" aria-current="${S.view === v ? "page" : "false"}" onclick="${v === "cart" ? "openDrawer()" : v === "chat" ? "toggleChat(true)" : v === "shop" ? "openShop('all')" : `go('${v}')`}">
+    `<button class="tap44 ${S.view === v ? "active" : ""}" ${v === "chat" ? `id="bottomChatBtn" aria-expanded="${$("#chatBox") && $("#chatBox").classList.contains("show") ? "true" : "false"}" aria-controls="chatBox"` : `aria-current="${S.view === v ? "page" : "false"}"`} onclick="${v === "cart" ? "openDrawer()" : v === "chat" ? "toggleChat(true)" : v === "shop" ? "openShop('all')" : `go('${v}')`}">
       <span class="bi">${ic}</span>${label}${v === "cart" && cc ? `<span class="count">${cc}</span>` : ""}</button>`).join("");
 }
 function predictSearch(input){
@@ -374,7 +435,7 @@ function predictSearch(input){
   const hits = S.products.filter(p => productMatchesQuery(p, q)).slice(0, 6);
   box.innerHTML = hits.length ? hits.map((p, i) =>
     `<button type="button" role="option" aria-selected="false" id="${box.id}-opt-${i}" class="predict-item tap44" onclick="openProduct(${p.id})">
-      <img src="${p.img}" alt="${esc(pName(p))}"><span><b>${esc(pName(p))}</b><small>${esc(catName(p.cat))} • ${esc(p.code)}</small></span>
+      <img src="${p.img}"${imgWH(p.img)} alt="${esc(pName(p))}"><span><b>${esc(pName(p))}</b><small>${esc(catName(p.cat))} • ${esc(p.code)}</small></span>
       <b class="predict-price">${money(p.price)}</b></button>`).join("")
     : `<div class="predict-empty" role="option" aria-disabled="true">${S.lang === "bn" ? "কিছু পাওয়া যায়নি — অন্য নাম বা কোডে খুঁজুন" : "No matches — try a name or code"}</div>`;
   box.classList.add("show");
@@ -422,6 +483,8 @@ function toggleLang(){
   S.lang = S.lang === "bn" ? "en" : "bn"; document.documentElement.lang = S.lang; saveAll(); render();
   // খোলা cart drawer / chat-এর লেখাও নতুন ভাষায় হবে
   if ($("#cartDrawer").classList.contains("show")) openDrawer();
+  const msgs = $("#chatMsgs");
+  if (chatStarted && msgs && !msgs.querySelector(".msg.me")) startChat();
   const fab = $("#chatFab");
   if (fab) fab.setAttribute("aria-label", S.lang === "bn" ? "AI সহকারী খুলুন" : "Open AI assistant");
 }
@@ -441,8 +504,8 @@ function cardHTML(p){
   return `<article class="card reveal">
     <div class="card-img" onclick="openProduct(${p.id})" ${keyAct(`openProduct(${p.id})`)}
       aria-label="${esc(pName(p))} — ${money(p.price)}">
-      <img class="img-main" src="${p.img}" alt="${esc(pName(p))}" loading="lazy">
-      <img class="img-second" src="${second}" alt="" loading="lazy" aria-hidden="true">
+      <img class="img-main" src="${p.img}"${imgWH(p.img)} alt="${esc(pName(p))}" loading="lazy" style="display:block;width:100%;height:100%;object-fit:cover">
+      <img class="img-second" src="${second}"${imgWH(second)} alt="" loading="lazy" aria-hidden="true" style="display:block;width:100%;height:100%;object-fit:cover">
       ${off ? `<span class="badge">-${off}%</span>` : ""}
       ${p.isNew ? `<span class="badge new">${S.lang === "bn" ? "নতুন" : "NEW"}</span>` : (!off && p.sold >= 1000 ? `<span class="badge best">★ ${S.lang === "bn" ? "জনপ্রিয়" : "BEST"}</span>` : "")}
       <button class="wish-btn tap44 ${wished ? "on" : ""}" onclick="event.stopPropagation();toggleWish(${p.id})"
@@ -454,7 +517,7 @@ function cardHTML(p){
     </div>
     <div class="card-body">
       <div class="card-cat">${esc(catName(p.cat))}</div>
-      <a class="card-name tap44" href="#" onclick="openProduct(${p.id});return false">${esc(pName(p))}</a>
+      <a class="card-name tap44" title="${esc(pName(p))}" href="#" onclick="openProduct(${p.id});return false">${esc(pName(p))}</a>
       <div class="price-row"><span class="price">${money(p.price)}</span>
         ${p.old ? `<span class="old-price">${money(p.old)}</span>` : ""}</div>
       <div class="card-meta"><span class="stars" style="color:#7A5E10" aria-label="${S.lang === "bn" ? "রেটিং" : "Rating"} ${p.rating || 0}">${ratingText(p)}</span>
@@ -480,7 +543,7 @@ function quickView(id){
   $("#modalWrap").innerHTML = `<div class="modal wide quick-modal">
     <button class="x-btn modal-x tap44" onclick="closeModal()" aria-label="${closeLabel()}"></button>
     <div class="quick-grid">
-      <img src="${p.img}" alt="${esc(pName(p))}">
+      <img src="${p.img}"${imgWH(p.img)} alt="${esc(pName(p))}">
       <div><div class="card-cat">${esc(catName(p.cat))}</div>
         <h2>${esc(pName(p))}</h2>
         <div class="stars" style="color:#7A5E10">${p.rating ? stars(p.rating) + " " + ratingText(p) : ratingText(p)}</div>
@@ -490,9 +553,9 @@ function quickView(id){
         <p style="margin-top:8px;font-size:14px"><b>${S.lang === "bn" ? "কাপড়" : "Fabric"}:</b> ${esc(S.lang === "bn" ? spec.fabric : spec.fabricEn)}<br>
         <b>${S.lang === "bn" ? "মাপ" : "Fit"}:</b> ${esc(S.lang === "bn" ? spec.fit : spec.fitEn)}</p>
         <div class="pd-actions">
-          <button class="btn" onclick="closeModal();addToCart(${p.id},false,event)"> ${t("addCart")}</button>
-          <button class="btn order shine" onclick="closeModal();orderNow(${p.id})">${t("orderNow")}</button>
-          <button class="btn ghost" onclick="closeModal();openProduct(${p.id})">${t("details")} →</button>
+          <button class="btn tap44" onclick="closeModal();addToCart(${p.id},false,event)"> ${t("addCart")}</button>
+          <button class="btn order shine tap44" onclick="closeModal();orderNow(${p.id})">${t("orderNow")}</button>
+          <button class="btn ghost tap44" onclick="closeModal();openProduct(${p.id})">${t("details")} →</button>
         </div></div>
     </div></div>`;
   showModal();
@@ -514,10 +577,10 @@ function renderCompareTray(){
   tray.setAttribute("role", "region");
   tray.setAttribute("aria-label", S.lang === "bn" ? "তুলনার তালিকা" : "Compare tray");
   tray.innerHTML = `<b>${S.lang === "bn" ? "তুলনা" : "Compare"} (${S.compare.length}/3)</b>
-    ${S.compare.map(id => { const p = findP(id); return p ? `<span class="compare-chip"><img src="${p.img}" alt="${esc(pName(p))}">${esc(pName(p))}
+    ${S.compare.map(id => { const p = findP(id); return p ? `<span class="compare-chip"><img src="${p.img}"${imgWH(p.img)} alt="${esc(pName(p))}">${esc(pName(p))}
       <button class="tap44" onclick="toggleCompare(${id})" aria-label="${S.lang === "bn" ? "তুলনা থেকে বাদ দিন" : "Remove from compare"}: ${esc(pName(p))}"></button></span>` : ""; }).join("")}
-    <button class="btn gold" ${S.compare.length < 2 ? "disabled" : ""} onclick="openCompare()">${S.lang === "bn" ? "পাশাপাশি দেখুন" : "Compare now"}</button>
-    <button class="btn ghost" onclick="S.compare=[];saveAll();render();renderCompareTray()">${S.lang === "bn" ? "মুছুন" : "Clear"}</button>`;
+    <button class="btn gold tap44" ${S.compare.length < 2 ? "disabled" : ""} onclick="openCompare()">${S.lang === "bn" ? "পাশাপাশি দেখুন" : "Compare now"}</button>
+    <button class="btn ghost tap44" onclick="S.compare=[];saveAll();render();renderCompareTray()">${S.lang === "bn" ? "মুছুন" : "Clear"}</button>`;
 }
 function openCompare(){
   const list = S.compare.map(findP).filter(Boolean);
@@ -525,16 +588,16 @@ function openCompare(){
   $("#modalWrap").innerHTML = `<div class="modal wide">
     <div style="display:flex;justify-content:space-between;align-items:center"><h2>⇄ ${S.lang === "bn" ? "পাশাপাশি তুলনা" : "Compare"}</h2>
     <button class="x-btn tap44" aria-label="${closeLabel()}" onclick="closeModal()"></button></div>
-    <div class="table-scroll"><table class="compare-table">
-      ${row("", p => `<img class="compare-img" src="${p.img}" alt="${esc(pName(p))}"><b>${esc(pName(p))}</b>`)}
+    <div class="table-scroll" tabindex="0" role="region" aria-label="${S.lang === "bn" ? "তুলনার তালিকা — পাশে স্ক্রল করুন" : "Comparison table — scroll sideways"}"><table class="compare-table">
+      ${row("", p => `<img class="compare-img" src="${p.img}"${imgWH(p.img)} alt="${esc(pName(p))}"><b>${esc(pName(p))}</b>`)}
       ${row(S.lang === "bn" ? "দাম" : "Price", p => `<b>${money(p.price)}</b>${p.old ? ` <span class="old-price">${money(p.old)}</span>` : ""}`)}
-      ${row("Category", p => esc(catName(p.cat)))}
+      ${row(S.lang === "bn" ? "ক্যাটাগরি" : "Category", p => esc(catName(p.cat)))}
       ${row(S.lang === "bn" ? "রেটিং" : "Rating", p => `<span style="color:#7A5E10">${p.rating ? stars(p.rating) + " " + ratingText(p) : ratingText(p)}</span>`)}
       ${row(S.lang === "bn" ? "কাপড়" : "Fabric", p => esc(S.lang === "bn" ? productSpec(p).fabric : productSpec(p).fabricEn))}
       ${row(S.lang === "bn" ? "মাপ" : "Fit", p => esc(S.lang === "bn" ? productSpec(p).fit : productSpec(p).fitEn))}
-      ${row("Stock", p => p.stock)}
-      ${row("", p => `<button class="btn" onclick="closeModal();orderNow(${p.id})">${t("orderNow")}</button>`)}
-    </table></div></div>`;
+      ${row(S.lang === "bn" ? "স্টক" : "Stock", p => p.stock)}
+      ${row("", p => `<button class="btn tap44" onclick="closeModal();orderNow(${p.id})">${t("orderNow")}</button>`)}
+    </table>${scrollHint()}</div></div>`;
   showModal();
 }
 function toggleWish(id){
@@ -554,7 +617,7 @@ function homeHTML(){
     : [...S.products].sort((x, y) => y.sold - x.sold);
   const popular = tabList.slice(0, 4);
   const fresh = [...S.products].filter(p => p.isNew).concat(S.products.filter(p => !p.isNew)).slice(0, 4);
-  const banners = ["assets/cat-three.jpg","assets/cat-jamdani.jpg","assets/men-panjabi-1.jpg","assets/men-hoodie-1.jpg","assets/banner-2.jpg"];
+  const banners = BANNER_SLIDES.imgs;
   const trustIcons = [IC.cash, IC.truck, IC.tap, IC.eye];
   const recent = S.recent.map(findP).filter(Boolean).slice(0, 4);
   const marqueeItems = bn
@@ -564,13 +627,13 @@ function homeHTML(){
   <section class="hero"><div class="hero-box" id="heroBox"
       onmouseenter="S.heroHover=true" onmouseleave="S.heroHover=false"
       onfocusin="S.heroHover=true" onfocusout="S.heroHover=false">
-    ${t("slides").map((s, i) => `<div class="slide ${i === S.slide ? "active" : ""}" onclick="openShop('${s[4]}')" role="button"
+    ${t("slides").map((s, i) => `<div class="slide ${i === S.slide ? "active" : ""}" onclick="${s[4] === "offer" ? "openOffer()" : `openShop('${s[4]}'`}" role="button"
         tabindex="${i === S.slide ? "0" : "-1"}" aria-hidden="${i === S.slide ? "false" : "true"}"
-        aria-label="${esc(s[1])}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();openShop('${s[4]}')}">
-      <img src="${banners[i]}" alt="${esc(s[0])}">
+        ${i === S.slide ? 'aria-current="true"' : ""} aria-label="${esc(s[1])}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${s[4] === "offer" ? "openOffer()" : `openShop('${s[4]}')`}}">
+      <img src="${banners[i]}"${imgWH(banners[i])} alt="${esc(s[0])}" ${i === 0 ? 'fetchpriority="high"' : 'loading="lazy"'}>
       <div class="slide-shade"></div>
       <div class="slide-text"><div class="kicker"> ${esc(s[0])}</div><h1>${esc(s[1])}</h1>
-        <p>${esc(s[2])}</p><button class="btn gold shine tap44" tabindex="${i === S.slide ? "0" : "-1"}" onclick="event.stopPropagation();openShop('${s[4]}')">${esc(s[3])} →</button></div>
+        <p>${esc(s[2])}</p><button class="btn gold shine tap44" tabindex="${i === S.slide ? "0" : "-1"}" onclick="event.stopPropagation();${s[4] === "offer" ? "openOffer()" : `openShop('${s[4]}')`}">${esc(s[3])} →</button></div>
     </div>`).join("")}
     <button class="hero-arrow prev tap44" onclick="event.stopPropagation();moveSlide(-1)" aria-label="${bn ? "আগের ছবি" : "Previous slide"}">‹</button>
     <button class="hero-arrow next tap44" onclick="event.stopPropagation();moveSlide(1)" aria-label="${bn ? "পরের ছবি" : "Next slide"}">›</button>
@@ -586,7 +649,7 @@ function homeHTML(){
     ${[...marqueeItems, ...marqueeItems].map(x => `<span>${x} <b></b></span>`).join("")}
   </div></div>
 
-  <section class="sec wrap"><div class="trust-grid">
+  <section class="sec wrap"><h2 style="position:absolute;left:-9999px">${bn ? "কেন আমাদের থেকে কিনবেন" : "Why shop with us"}</h2><div class="trust-grid">
     ${t("trust").map((x, i) => `<div class="trust-card reveal"><div class="ic svg-ic" aria-hidden="true">${trustIcons[i]}</div><h3>${x[1]}</h3><p>${i === 1
       ? (bn ? `ঢাকায় ${money(S.settings.deliveryIn)}, বাইরে ${money(S.settings.deliveryOut)} — ২টা+ পণ্যে ফ্রি`
             : `Dhaka ${money(S.settings.deliveryIn)}, outside ${money(S.settings.deliveryOut)} — free on 2+ items`)
@@ -596,38 +659,38 @@ function homeHTML(){
   <section class="sec wrap">
     <div class="sec-head"><h2>${bn ? "কার জন্য কিনছেন?" : "Shop by Gender"}</h2></div>
     <div class="gender-grid">
-      <div class="gender-card reveal" onclick="openCollection('women')" ${keyAct("openCollection('women')")} aria-label="${bn ? "মহিলাদের কালেকশন দেখুন" : "Shop women"}"><img src="assets/banner-1.jpg" alt="${bn ? "মহিলাদের পোশাক" : "Women"}">
+      <div class="gender-card reveal" onclick="openCollection('women')" ${keyAct("openCollection('women')")} aria-label="${bn ? "মহিলাদের কালেকশন দেখুন" : "Shop women"}"><img src="assets/banner-1.jpg" width="1200" height="1800" alt="${bn ? "মহিলাদের পোশাক" : "Women"}" loading="lazy">
         <div><small> ${bn ? "শাড়ি • থ্রি পিস • কুর্তি" : "Saree • Three Piece • Kurti"}</small>
         <h3>${bn ? "মহিলাদের কালেকশন" : "Women's Collection"}</h3><span class="btn gold shine">${bn ? "দেখুন" : "Shop"} →</span></div></div>
-      <div class="gender-card reveal" onclick="openCollection('men')" ${keyAct("openCollection('men')")} aria-label="${bn ? "পুরুষদের কালেকশন দেখুন" : "Shop men"}"><img src="assets/men-panjabi-2.jpg" alt="${bn ? "পুরুষদের পোশাক" : "Men"}">
+      <div class="gender-card reveal" onclick="openCollection('men')" ${keyAct("openCollection('men')")} aria-label="${bn ? "পুরুষদের কালেকশন দেখুন" : "Shop men"}"><img src="assets/men-panjabi-2.jpg" width="794" height="794" alt="${bn ? "পুরুষদের পোশাক" : "Men"}" loading="lazy">
         <div><small> ${bn ? "পাঞ্জাবি • গেঞ্জি • হুডি • প্যান্ট • পাইজামা" : "Panjabi • T-Shirt • Hoodie • Pant • Pajama"}</small>
         <h3>${bn ? "পুরুষদের কালেকশন" : "Men's Collection"}</h3><span class="btn gold shine">${bn ? "দেখুন" : "Shop"} →</span></div></div>
     </div></section>
 
   <section class="sec wrap">
-    <div class="sec-head"><h2>${t("cats")}</h2><a class="link-more" href="#" onclick="openShop('all');return false">${t("seeAll")}</a></div>
+    <div class="sec-head"><h2>${t("cats")}</h2><a class="link-more tap44" href="#" onclick="openShop('all');return false">${t("seeAll")}</a></div>
     <div class="cat-grid">${CATEGORIES.map(c =>
-      `<div class="cat-card reveal" onclick="openShop('${c.id}')" ${keyAct(`openShop('${c.id}')`)} aria-label="${esc(c[S.lang])}"><img src="${c.img}" alt="${esc(c[S.lang])}" loading="lazy">
-        <span>${esc(c[S.lang])}<small>${S.products.filter(p => p.cat === c.id).length} ${bn ? "টা পণ্য" : "items"}</small></span></div>`).join("")}
+      `<div class="cat-card reveal" onclick="openShop('${c.id}')" ${keyAct(`openShop('${c.id}')`)} aria-label="${esc(c[S.lang])}"><img src="${c.img}"${imgWH(c.img)} alt="${esc(c[S.lang])}" loading="lazy">
+        <span>${esc(c[S.lang])}<small>${S.products.filter(p => productInCat(p, c.id)).length} ${bn ? "টা পণ্য" : "items"}</small></span></div>`).join("")}
     </div></section>
 
   <section class="sec wrap">
     <div class="sec-head"><h2>${bn ? "মহিলাদের পছন্দ" : "Women's Favourites"}</h2>
-      <a class="link-more" href="#" onclick="openCollection('women');return false">${t("seeAll")}</a></div>
+      <a class="link-more tap44" href="#" onclick="openCollection('women');return false">${t("seeAll")}</a></div>
     <div class="grid">${[...S.products].filter(p => p.gender === "women").sort((a,b)=>b.sold-a.sold).slice(0,4).map(cardHTML).join("")}</div></section>
 
   <section class="sec wrap">
     <div class="sec-head"><h2>${bn ? "পুরুষদের পছন্দ" : "Men's Favourites"}</h2>
-      <a class="link-more" href="#" onclick="openCollection('men');return false">${t("seeAll")}</a></div>
+      <a class="link-more tap44" href="#" onclick="openCollection('men');return false">${t("seeAll")}</a></div>
     <div class="grid">${[...S.products].filter(p => p.gender === "men").sort((a,b)=>b.sold-a.sold).slice(0,4).map(cardHTML).join("")}</div></section>
 
   <section class="sec wrap">
     <div class="sec-head"><h2>${bn ? "ঋতু অনুযায়ী সাজ" : "Shop by Season"}</h2></div>
     <div class="season-grid">
-      <div class="season-card winter reveal" onclick="openCollection('winter')" ${keyAct("openCollection('winter')")} aria-label="${bn ? "শীতের পোশাক দেখুন" : "Shop winter"}"><img src="assets/men-sweater-1.jpg" alt="${bn ? "শীতের পোশাক" : "Winter"}" loading="lazy">
+      <div class="season-card winter reveal" onclick="openCollection('winter')" ${keyAct("openCollection('winter')")} aria-label="${bn ? "শীতের পোশাক দেখুন" : "Shop winter"}"><img src="assets/men-sweater-1.jpg" width="760" height="760" alt="${bn ? "শীতের পোশাক" : "Winter"}" loading="lazy">
         <div><small> ${bn ? "হুডি • সোয়েটার • জ্যাকেট" : "Hoodie • Sweater • Jacket"}</small>
         <h3>${bn ? "শীতের পোশাক" : "Winter Collection"}</h3><span class="btn gold shine">${bn ? "দেখুন" : "Shop"} →</span></div></div>
-      <div class="season-card summer reveal" onclick="openCollection('summer')" ${keyAct("openCollection('summer')")} aria-label="${bn ? "গরমের পোশাক দেখুন" : "Shop summer"}"><img src="assets/women-summer-1.jpg" alt="${bn ? "গরমের পোশাক" : "Summer"}" loading="lazy">
+      <div class="season-card summer reveal" onclick="openCollection('summer')" ${keyAct("openCollection('summer')")} aria-label="${bn ? "গরমের পোশাক দেখুন" : "Shop summer"}"><img src="assets/women-summer-1.jpg" width="760" height="760" alt="${bn ? "গরমের পোশাক" : "Summer"}" loading="lazy">
         <div><small> ${bn ? "হালকা কটন • গেঞ্জি • কুর্তি" : "Light Cotton • Tee • Kurti"}</small>
         <h3>${bn ? "গরমের পোশাক" : "Summer Collection"}</h3><span class="btn gold shine">${bn ? "দেখুন" : "Shop"} →</span></div></div>
     </div></section>
@@ -647,7 +710,7 @@ function homeHTML(){
       <div><b id="cdM">--</b><small>${t("min")}</small></div>
       <div><b id="cdS">--</b><small>${t("sec")}</small></div>
     </div>
-    <button class="btn gold shine" onclick="openOffer()">${t("shop")} →</button>
+    <button class="btn gold shine tap44" onclick="openOffer()">${t("shop")} →</button>
   </div></section>
 
   <section class="sec wrap"><div class="offer-grid">
@@ -658,34 +721,34 @@ function homeHTML(){
   </div></section>
 
   <section class="sec wrap lookbook-sec"><div class="lookbook reveal">
-    <div class="lookbook-img"><img src="assets/banner-4.jpg" alt="${bn ? "ঐতিহ্যবাহী পোশাকে মডেল" : "Model in traditional clothing"}" loading="lazy"></div>
+    <div class="lookbook-img"><img src="assets/banner-4.jpg" width="1200" height="799" alt="${bn ? "ঐতিহ্যবাহী পোশাকে মডেল" : "Model in traditional clothing"}" loading="lazy"></div>
     <div class="lookbook-text"><div class="kicker dark"> ${bn ? "লুকবুক" : "LOOKBOOK"}</div>
       <h2>${bn ? "ঐতিহ্য আর আধুনিকতার মিলন" : "Where Heritage Meets Modern"}</h2>
       <p>${bn ? "জামদানির বুনন থেকে পাঞ্জাবির embroidery — প্রতিটা পোশাকে যত্নের ছোঁয়া। ছবিতে যা দেখছেন, হাতে পেয়েও তাই পাবেন, delivery-র সামনে দেখে নেওয়ার সুযোগসহ।"
               : "From Jamdani weaving to panjabi embroidery — every piece is made with care. What you see is what you receive."}</p>
       <div class="lookbook-btns">
-        <button class="btn shine" onclick="openShop('saree')">${bn ? "শাড়ি দেখুন" : "View Sarees"}</button>
-        <button class="btn ghost" onclick="openShop('panjabi')">${bn ? "পাঞ্জাবি দেখুন" : "View Panjabi"}</button>
+        <button class="btn shine tap44" onclick="openShop('saree')">${bn ? "শাড়ি দেখুন" : "View Sarees"}</button>
+        <button class="btn ghost tap44" onclick="openShop('panjabi')">${bn ? "পাঞ্জাবি দেখুন" : "View Panjabi"}</button>
       </div></div>
   </div></section>
 
   <section class="sec wrap">
     <div class="sec-head"><h2>${bn ? "একসঙ্গে পুরো সাজ" : "Complete the Look"}</h2></div>
     <div class="bundle-grid">
-      ${[[23,33,0,bn?"উৎসবের পাঞ্জাবি সাজ":"Festive Panjabi Look"],[23,1,0,bn?"পরিবারের উৎসব সেট":"Family Festive Set"],[27,33,0,bn?"শীতের আরাম সাজ":"Winter Comfort Look"]]
-        .map(([a,b,c,title]) => { const items=[a,b,c].filter(Boolean).map(findP).filter(Boolean);
+      ${BUNDLES.map(bundle => { const title = bn ? bundle.titleBn : bundle.titleEn;
+          const items = bundle.ids.map(findP).filter(Boolean);
           const sum=items.reduce((x,p)=>x+p.price,0);
           return `<div class="bundle-card reveal"><h3>${title}</h3>
-            <div class="bundle-imgs">${items.map(p=>`<img src="${p.img}" alt="${esc(pName(p))}" loading="lazy" onclick="openProduct(${p.id})" ${keyAct(`openProduct(${p.id})`)} aria-label="${esc(pName(p))}">`).join("")}</div>
+            <div class="bundle-imgs">${items.map(p=>`<img src="${p.img}"${imgWH(p.img)} alt="${esc(pName(p))}" loading="lazy" onclick="openProduct(${p.id})" ${keyAct(`openProduct(${p.id})`)} aria-label="${esc(pName(p))}">`).join("")}</div>
             <p>${items.map(p=>esc(pName(p))).join(" + ")}</p>
             <div class="bundle-price"><b>${money(Math.round(sum*.95))}</b> <span class="old-price">${money(sum)}</span>
               <span class="badge" style="position:static">${bn ? "সেটে -৫%" : "Bundle -5%"}</span></div>
-            <p style="font-size:12.5px;color:var(--muted)">${bn ? "ছাড়টা cart-এ NEJJO5 coupon হিসেবে বসবে; অন্য coupon আগে থেকে থাকলে সেটাই থাকবে।" : "Discount applies as the NEJJO5 coupon in cart; an existing coupon stays."}</p>
-            <button class="btn gold shine block" onclick="addBundle([${items.map(p=>p.id).join(",")}])">${bn?"পুরো সাজ cart-এ নিন":"Add Full Look to Cart"}</button></div>`; }).join("")}
+            <p style="font-size:13px;color:var(--muted)">${esc(bn ? BUNDLE_TERMS.bn : BUNDLE_TERMS.en)}</p>
+            <button class="btn gold shine block tap44" onclick="addBundle([${items.map(p=>p.id).join(",")}])">${bn?"পুরো সাজ cart-এ নিন":"Add Full Look to Cart"}</button></div>`; }).join("")}
     </div></section>
 
   <section class="sec wrap">
-    <div class="sec-head"><h2>${t("fresh")}</h2><a class="link-more" href="#" onclick="openShop('all');return false">${t("seeAll")}</a></div>
+    <div class="sec-head"><h2>${t("fresh")}</h2><a class="link-more tap44" href="#" onclick="openShop('all');return false">${t("seeAll")}</a></div>
     <div class="grid">${fresh.map(cardHTML).join("")}</div></section>
 
   ${recent.length ? `<section class="sec wrap">
@@ -693,33 +756,33 @@ function homeHTML(){
     <div class="grid">${recent.map(cardHTML).join("")}</div></section>` : ""}
 
   <section class="sec wrap"><div class="why reveal">
-    <img src="assets/banner-3.jpg" alt="${bn ? "যত্নে বোনা পোশাক" : "Carefully woven clothing"}" loading="lazy">
+    <img src="assets/banner-3.jpg" width="1200" height="800" alt="${bn ? "যত্নে বোনা পোশাক" : "Carefully woven clothing"}" loading="lazy">
     <div><div class="kicker dark"> ${bn ? "আমাদের প্রতিশ্রুতি" : "OUR PROMISE"}</div><h2>${t("why")}</h2><p>${t("whyP")}</p>
       <div class="stats">
         <div><b data-count="${S.products.reduce((a,p)=>a+(p.sold||0),0)}">0</b><span>${t("statCust")}</span></div>
         <div><b data-count="${S.products.length}">0</b><span>${t("statProd")}</span></div>
         <div><b>${(S.products.reduce((a, p) => a + (p.rating || 0), 0) / Math.max(1, S.products.filter(p => p.rating).length)).toFixed(1)}★</b><span>${t("statRate")}</span></div>
       </div>
-      <p style="font-size:12.5px;color:var(--muted);margin-top:8px">${bn ? "উপরের সংখ্যাগুলো Demo — আসল দোকানে আসল সংখ্যা বসবে।" : "Numbers above are demo figures — real numbers will appear in the live store."}</p>
-      <p style="margin-top:16px"><button class="btn" onclick="goInfo('about')">${bn ? "আমাদের সম্পর্কে জানুন" : "About Us"} →</button></p>
+      <p style="font-size:13px;color:var(--muted);margin-top:8px">${bn ? "উপরের সংখ্যাগুলো Demo — আসল দোকানে আসল সংখ্যা বসবে।" : "Numbers above are demo figures — real numbers will appear in the live store."}</p>
+      <p style="margin-top:16px"><button class="btn tap44" onclick="goInfo('about')">${bn ? "আমাদের সম্পর্কে জানুন" : "About Us"} →</button></p>
     </div></div></section>
 
   <section class="sec wrap">
     <div class="sec-head"><h2>${t("custReviews")}</h2></div>
-    <p style="color:var(--muted);margin:-8px 0 15px;font-size:14px">${t("demoReviewNote")}</p>
+    <p style="color:var(--muted);margin:-8px 0 16px;font-size:14px">${t("demoReviewNote")}</p>
     <div class="review-grid">${allDemoReviews().map(r => `<div class="review-card reveal">
       <div class="quote-mark" aria-hidden="true">“</div><div class="stars" style="color:#7A5E10" aria-label="${r.stars}/5">${stars(r.stars)}</div>
       <p>${esc(bn ? r.text : (r.textEn || r.text))}</p><b>${esc(bn ? r.name : (r.nameEn || r.name))}</b>
-      <small style="display:block;color:var(--muted);margin-top:4px">${esc(bn ? (r.product || "") : (r.productEn || r.product || ""))} • ${bn ? "Demo রিভিউ — আসল তারিখ/ক্রেতা নয়" : "Demo review — not a real date/customer"}</small></div>`).join("")}
+      <small style="display:block;color:var(--muted);margin-top:4px">${esc(bn ? (r.product || "") : (r.productEn || r.product || ""))} • ${esc(bn ? (r.date || "") : (r.dateEn || r.date || ""))}</small></div>`).join("")}
     </div></section>
 
   <section class="sec wrap">
-    <div class="sec-head"><h2>${bn ? "Instagram-এ আমরা" : "On Instagram"}</h2>
-      <a class="link-more tap44" href="https://instagram.com" target="_blank" rel="noopener">Instagram <small>(Demo link)</small> →</a></div>
+    <div class="sec-head"><h2>${bn ? "ইনস্টাগ্রামে আমরা" : "On Instagram"}</h2>
+      <a class="link-more tap44" href="${STORE_INFO.instagram}" target="_blank" rel="noopener">Instagram <small>(Demo link)</small> →</a></div>
     <div class="insta-grid">${["assets/product-01.jpg","assets/men-panjabi-1.jpg","assets/cat-jamdani.jpg","assets/men-hoodie-1.jpg","assets/product-10.jpg","assets/men-tshirt-1.jpg"]
-      .map((src, i) => `<a class="insta-card reveal" href="https://instagram.com" target="_blank" rel="noopener"
-        aria-label="${bn ? "Instagram ছবি" : "Instagram photo"} ${i + 1} (Demo link)">
-        <img src="${src}" alt="${bn ? "পোশাকের ছবি" : "Clothing photo"} ${i + 1}" loading="lazy"><span aria-hidden="true">${IC.ig}</span></a>`).join("")}
+      .map((src, i) => `<a class="insta-card reveal" href="${STORE_INFO.instagram}" target="_blank" rel="noopener"
+        aria-label="${bn ? "ইনস্টাগ্রাম ছবি" : "Instagram photo"} ${i + 1} (Demo link)">
+        <img src="${src}"${imgWH(src)} alt="${bn ? "পোশাকের ছবি" : "Clothing photo"} ${i + 1}" loading="lazy"><span aria-hidden="true">${IC.ig}</span></a>`).join("")}
     </div></section>
 
   <section class="sec wrap">
@@ -730,7 +793,7 @@ function homeHTML(){
          ["journal3","assets/men-hoodie-1.jpg",bn?"শীতের যত্ন":"Winter Care",bn?"শীতের পোশাকের যত্ন":"Caring for Winter Clothes",bn?"হুডি-সোয়েটার ধোয়া আর রাখার নিয়ম, রং থাকবে অনেকদিন।":"Washing and storing hoodies and sweaters so colours last."]]
         .map(([kind,img,tag,title,text]) => `<article class="journal-card reveal" onclick="goInfo('${kind}')"
           ${keyAct(`goInfo('${kind}')`)} aria-label="${esc(title)}">
-          <img src="${img}" alt="${esc(title)}" loading="lazy">
+          <img src="${img}"${imgWH(img)} alt="${esc(title)}" loading="lazy">
           <div><small>${esc(tag)} • ${bn ? "৩ মিনিটে পড়ুন (Demo লেখা)" : "3 min read (demo article)"}</small><h3>${esc(title)}</h3><p>${esc(text)}</p>
           <span class="offer-link">${bn ? "পড়ুন" : "Read"} →</span></div></article>`).join("")}
     </div></section>
@@ -748,7 +811,7 @@ function homeHTML(){
     <form onsubmit="subscribeNews(event,this)">
       <label class="sr-only" for="newsEmail" style="position:absolute;left:-9999px">${bn ? "আপনার email" : "Your email"}</label>
       <input id="newsEmail" name="email" type="email" autocomplete="email" required placeholder="your@email.com">
-      <button class="btn gold shine" type="submit">${t("newsBtn")}</button>
+      <button class="btn gold shine tap44" type="submit">${t("newsBtn")}</button>
     </form></div></section>`;
 }
 function subscribeNews(e, form){
@@ -783,23 +846,8 @@ function allFaqs(){
   const fresh = extra.filter((f, i) => !base.some(b => covered[i].test(b.q + " " + (b.qEn || ""))));
   return [...base, ...fresh];
 }
-// বাড়তি Demo review (মিশ্র মতামতসহ) — সবই Demo বলে চিহ্নিত
-function allDemoReviews(){
-  const extra = [
-    { name:"তানভীর হাসান", nameEn:"Tanvir Hasan", stars:4, gender:"men", product:"পাঞ্জাবি", productEn:"Panjabi",
-      text:"পাঞ্জাবির কাপড় ভালো, তবে size একটু বড় হয়েছে — পরেরবার এক size ছোট নেব।", textEn:"Good fabric, but the size ran a little large — will order one size down next time.", date:"Demo" },
-    { name:"মাহমুদুল হক", nameEn:"Mahmudul Haque", stars:3, gender:"men", product:"হুডি", productEn:"Hoodie",
-      text:"হুডিটা গরম, কিন্তু delivery পেতে ৪ দিন লেগেছে। আগে জানালে ভালো হতো।", textEn:"The hoodie is warm, but delivery took 4 days. A heads-up would help.", date:"Demo" }
-  ];
-  const womenCats = ["saree","three","kurti","gown","bridal","silk","summer"];
-  const base = DEMO_REVIEWS.map(r => ({ ...r,
-    gender: r.gender || (r.cat ? (womenCats.includes(r.cat) ? "women" : "men") : "women"),
-    product: r.product || "মহিলাদের পোশাক", productEn: r.productEn || r.product || "Women's clothing" }));
-  const names = new Set(base.map(r => r.name));
-  const fresh = extra.filter(r => !names.has(r.name) &&
-    !base.some(b => b.gender === r.gender && b.stars <= 4));
-  return [...base, ...fresh];
-}
+// Home-এর বাছাই করা Demo review — data.js-এর DEMO_REVIEWS সরাসরি
+function allDemoReviews(){ return DEMO_REVIEWS; }
 function toggleHeroPause(){
   S.heroPaused = !S.heroPaused;
   const b = $("#heroPause");
@@ -814,6 +862,7 @@ function setSlide(i){
   S.slide = (i + t("slides").length) % t("slides").length;
   $$("#heroBox .slide").forEach((el, j) => {
     el.classList.toggle("active", j === S.slide);
+    if (j === S.slide) el.setAttribute("aria-current", "true"); else el.removeAttribute("aria-current");
     el.setAttribute("aria-hidden", String(j !== S.slide));
     el.tabIndex = j === S.slide ? 0 : -1;
     const btn = el.querySelector("button"); if (btn) btn.tabIndex = j === S.slide ? 0 : -1;
@@ -859,8 +908,8 @@ function addBundle(ids){
 /* ---------- Shop ---------- */
 function filteredProducts(){
   let list = S.products.filter(p =>
-    (S.shop.cat === "all" || p.cat === S.shop.cat) && p.price <= S.shop.max &&
-    (!S.shop.collection || p.gender === S.shop.collection || p.season === S.shop.collection) &&
+    (S.shop.cat === "all" || productInCat(p, S.shop.cat)) && p.price <= S.shop.max &&
+    (!S.shop.collection || p.gender === S.shop.collection || productInCat(p, S.shop.collection)) &&
     (!S.shop.gender || p.gender === S.shop.gender) &&
     (!S.shop.season || p.season === S.shop.season || p.season === "all") &&
     (!S.shop.color || (p.colors || []).some(c => norm(c).includes(norm(S.shop.color)))));
@@ -892,12 +941,12 @@ function shopHTML(){
       <p>${list.length} ${t("results")}</p></div>
     <div class="toolbar">
       <label for="sortSelect">${S.lang === "bn" ? "সাজান" : "Sort"}:</label>
-      <select id="sortSelect" class="tap44" onchange="S.shop.sort=this.value;S.shop.shown=12;render()">
+      <select id="sortSelect" name="sort" autocomplete="off" class="tap44" onchange="S.shop.sort=this.value;S.shop.shown=12;render()">
         ${[["pop",t("sortPop")],["new",t("sortNew")],["low",t("sortLow")],["high",t("sortHigh")],["rating",t("sortRating")]]
           .map(([v, l]) => `<option value="${v}" ${S.shop.sort === v ? "selected" : ""}>${l}</option>`).join("")}
       </select>
       <label for="maxPriceRange">${t("maxPrice")}: <b id="maxPriceLabel">${money(maxShown)}</b></label>
-      <input id="maxPriceRange" class="tap44" type="range" min="500" max="${cap}" step="100" value="${maxShown}"
+      <input id="maxPriceRange" name="max-price" autocomplete="off" class="tap44" type="range" min="500" max="${cap}" step="100" value="${maxShown}"
         aria-valuetext="${money(maxShown)}"
         oninput="document.getElementById('maxPriceLabel').textContent='৳'+Number(this.value).toLocaleString('en-IN')"
         onchange="S.shop.max=Number(this.value)>=${cap}?999999999:Number(this.value);S.shop.shown=12;render()">
@@ -916,10 +965,10 @@ function shopHTML(){
       ${filterOn ? `<button class="chip tap44" onclick="clearFilters()"> ${S.lang === "bn" ? "সব filter মুছুন" : "Clear all filters"}</button>` : ""}
     </div>
     ${shown.length ? `<div class="grid">${shown.map(cardHTML).join("")}</div>` :
-      `<div class="empty"><div class="big"></div><h3>${t("noResult")}</h3><p>${t("noResultP")}</p>
-       <p style="margin-top:15px"><button class="btn" onclick="S.shop.cat='all';S.shop.collection='';clearFilters()">${t("all")}</button></p></div>`}
+      `<div class="empty"><div class="big"></div><h2 style="color:#034746;font-size:var(--fs-4);margin-bottom:4px">${t("noResult")}</h2><p>${t("noResultP")}</p>
+       <p style="margin-top:16px"><button class="btn tap44" onclick="S.shop.cat='all';S.shop.collection='';clearFilters()">${t("all")}</button></p></div>`}
     ${list.length > S.shop.shown ? `<div class="loadmore">
-      <button class="btn ghost" onclick="loadMoreProducts(this)">${t("loadMore")} (${list.length - S.shop.shown})</button></div>` : ""}
+      <button class="btn ghost tap44" onclick="loadMoreProducts(this)">${t("loadMore")} (${list.length - S.shop.shown})</button></div>` : ""}
   </div>`;
 }
 function loadMoreProducts(btn){
@@ -943,26 +992,26 @@ function openProduct(id){
 function sizeGuide(){
   const bn = S.lang === "bn";
   $("#modalWrap").innerHTML = `<div class="modal">
-    <div style="display:flex;justify-content:space-between;align-items:center"><h2> ${bn ? "Size Guide" : "Size Guide"}</h2>
+    <div style="display:flex;justify-content:space-between;align-items:center"><h2> ${bn ? "সাইজ গাইড" : "Size Guide"}</h2>
     <button class="x-btn tap44" aria-label="${closeLabel()}" onclick="closeModal()"></button></div>
-    <div class="table-scroll"><table>
-      <tr><th>Size</th><th>${bn ? "পোশাকের বুক (ইঞ্চি)" : "Garment chest"}</th><th>${bn ? "লম্বা" : "Length"}</th><th>${bn ? "কোমর (প্যান্ট)" : "Waist"}</th></tr>
-      <tr><td><b>S</b></td><td>38</td><td>27</td><td>28–30</td></tr>
-      <tr><td><b>M</b></td><td>40</td><td>28</td><td>30–32</td></tr>
-      <tr><td><b>L</b></td><td>42</td><td>29</td><td>32–34</td></tr>
-      <tr><td><b>XL</b></td><td>44</td><td>30</td><td>34–36</td></tr>
-      <tr><td><b>XXL</b></td><td>46</td><td>31</td><td>36–38</td></tr>
-    </table></div>
-    <p style="color:var(--muted);font-size:13.5px;margin-top:12px;line-height:1.7">${bn
+    <div class="table-scroll" tabindex="0" role="region" aria-label="${bn ? "সাইজের তালিকা — পাশে স্ক্রল করুন" : "Size table — scroll sideways"}"><table>
+      <tr><th>${bn ? "সাইজ" : "Size"}</th><th>${bn ? "পোশাকের বুক (ইঞ্চি)" : "Garment chest"}</th><th>${bn ? "লম্বা" : "Length"}</th><th>${bn ? "কোমর (প্যান্ট)" : "Waist"}</th></tr>
+      <tr><td><b>S</b></td><td>${SIZE_GUIDE.garmentChest.S}</td><td>27</td><td>28</td></tr>
+      <tr><td><b>M</b></td><td>${SIZE_GUIDE.garmentChest.M}</td><td>28</td><td>30</td></tr>
+      <tr><td><b>L</b></td><td>${SIZE_GUIDE.garmentChest.L}</td><td>29</td><td>32</td></tr>
+      <tr><td><b>XL</b></td><td>${SIZE_GUIDE.garmentChest.XL}</td><td>30</td><td>34</td></tr>
+      <tr><td><b>XXL</b></td><td>${SIZE_GUIDE.garmentChest.XXL}</td><td>31</td><td>36</td></tr>
+    </table>${scrollHint()}</div>
+    <p style="color:var(--muted);font-size:14px;margin-top:12px;line-height:1.7">${bn
       ? "S size এখন বেশিরভাগ পণ্যে আছে — product page-এ size বেছে নিন।"
       : "Size S is now available on most products — choose it on the product page."}</p>
-    <p style="color:var(--muted);font-size:13.5px;margin-top:12px;line-height:1.7">${bn
-      ? "বোঝার নিয়ম: উপরের বুকের মাপটা <b>পোশাকের মাপ</b>, শরীরের মাপ নয়। পোশাক শরীরের চেয়ে একটু ঢিলা থাকে, তাই <b>শরীরের বুক ৩৮ ইঞ্চি হলে M</b> (পোশাক ৪০), <b>শরীরের বুক ৪০–৪২ হলে L</b> (পোশাক ৪২) মানাবে। শাড়ি: ১২ হাত, বহর ৪৬ ইঞ্চি। সন্দেহ হলে এক size বড় নিন, অথবা AI chat-এ জিজ্ঞেস করুন। (Demo মাপ)"
-      : "Note: the chest numbers above are <b>garment measurements</b>, not body measurements. A garment sits a little loose, so a <b>38-inch body chest fits M</b> (garment 40) and a <b>40–42 inch body chest fits L</b> (garment 42). Saree: 12 haat, 46 inch width. (Demo measurements)"}</p>
+    <p style="color:var(--muted);font-size:14px;margin-top:12px;line-height:1.7">${bn
+      ? esc(SIZE_GUIDE.bodyToSizeBn) + " " + esc(SIZE_GUIDE.sareeBn) + " " + esc(SIZE_GUIDE.pantWaistBn) + " (Demo মাপ)"
+      : esc(SIZE_GUIDE.bodyToSizeEn) + " " + esc(SIZE_GUIDE.sareeEn) + " " + esc(SIZE_GUIDE.pantWaistEn) + " (Demo measurements)"}</p>
     <div class="size-finder"><h3>${bn ? "আমার size কোনটা?" : "Find my size"}</h3>
-      <label for="sfH">${bn ? "উচ্চতা (ফুট)" : "Height (ft)"}</label><input id="sfH" type="number" step="0.1" min="4" max="7" value="5.5" autocomplete="off">
-      <label for="sfW">${bn ? "ওজন (কেজি)" : "Weight (kg)"}</label><input id="sfW" type="number" min="30" max="150" value="65" autocomplete="off">
-      <button class="btn" onclick="findSize()">${bn ? "Size বলুন" : "Tell my size"}</button>
+      <label for="sfH">${bn ? "উচ্চতা (ফুট)" : "Height (ft)"}</label><input id="sfH" name="height" type="number" step="0.1" min="4" max="7" value="5.5" autocomplete="off">
+      <label for="sfW">${bn ? "ওজন (কেজি)" : "Weight (kg)"}</label><input id="sfW" name="weight" type="number" min="30" max="150" value="65" autocomplete="off">
+      <button class="btn tap44" onclick="findSize()">${bn ? "Size বলুন" : "Tell my size"}</button>
       <b id="sfOut" aria-live="polite"></b></div></div>`;
   showModal();
 }
@@ -983,14 +1032,14 @@ function reorder(id){
 }
 function productHTML(){
   const p = findP(S.productId);
-  if (!p) return `<div class="wrap"><div class="empty" style="margin-top:30px"><div class="big"></div>
+  if (!p) return `<div class="wrap"><div class="empty" style="margin-top:28px"><div class="big"></div>
     <h1>${S.lang === "bn" ? "পণ্য পাওয়া যায়নি" : "Product not found"}</h1>
-    <p style="margin-top:14px"><button class="btn" onclick="openShop('all')">${t("all")}</button></p></div></div>`;
+    <p style="margin-top:12px"><button class="btn tap44" onclick="openShop('all')">${t("all")}</button></p></div></div>`;
   const off = discountPct(p);
   const wished = S.wishlist.includes(p.id);
   const mine = S.myReviews[p.id] || [];
-  const reviews = [...mine, ...allDemoReviews().filter(r => r.gender === p.gender).slice(0, 3)];
-  const related = S.products.filter(x => x.cat === p.cat && x.id !== p.id).slice(0, 4);
+  const reviews = [...mine, ...demoReviewsFor(p)];
+  const related = S.products.filter(x => productInCat(x, p.type || p.cat) && x.id !== p.id).slice(0, 4);
   const desc = productDesc(p)[S.lang];
   return `<div class="wrap">
     <div class="crumbs"><a href="#" onclick="go('home');return false">${t("home")}</a> /
@@ -1000,13 +1049,13 @@ function productHTML(){
         <div class="main-img" onclick="zoomImg('${p.gallery[S.pd.img]}','${esc(pName(p)).replace(/'/g, "\\'")}')"
           ${keyAct(`zoomImg('${p.gallery[S.pd.img]}')`)}
           aria-label="${S.lang === "bn" ? "বড় করে দেখুন" : "Zoom image"}: ${esc(pName(p))}">
-          <img src="${p.gallery[S.pd.img]}" alt="${esc(pName(p))}"></div>
+          <img src="${p.gallery[S.pd.img]}"${imgWH(p.gallery[S.pd.img])} alt="${esc(pName(p))}"></div>
         <div class="thumbs" role="group" aria-label="${S.lang === "bn" ? "পণ্যের ছবি" : "Product images"}">${p.gallery.map((g, i) =>
           `<button class="tap44 ${i === S.pd.img ? "active" : ""}" aria-pressed="${i === S.pd.img}"
              aria-label="${S.lang === "bn" ? "ছবি" : "Image"} ${i + 1}: ${esc(pName(p))}"
              onclick="S.pd.img=${i};render()">
-             <img src="${g}" alt="${esc(pName(p))} — ${i + 1}"></button>`).join("")}</div>
-        <p style="color:var(--muted);font-size:13px;margin-top:9px"> ${S.lang === "bn" ? "বড় করে দেখতে ছবিতে চাপ দিন" : "Tap image to zoom"}</p>
+             <img src="${g}"${imgWH(g)} alt="${esc(pName(p))} — ${i + 1}" style="display:block;width:100%;height:100%;object-fit:cover"></button>`).join("")}</div>
+        <p style="color:var(--muted);font-size:13px;margin-top:8px"> ${S.lang === "bn" ? "বড় করে দেখতে ছবিতে চাপ দিন" : "Tap image to zoom"}</p>
       </div>
       <div class="pd-info">
         <div class="card-cat">${esc(catName(p.cat))} • ${S.lang === "bn" ? "পণ্য কোড" : "Code"}: ${esc(p.code)}</div>
@@ -1020,26 +1069,26 @@ function productHTML(){
         <div class="opt-label">${t("color")}: <b>${esc(colorName(p.colors[S.pd.color]))}</b></div>
         <div class="chips" role="group" aria-label="${t("color")}">${p.colors.map((c, i) =>
           `<button class="chip tap44 ${i === S.pd.color ? "active" : ""}" aria-pressed="${i === S.pd.color}" onclick="S.pd.color=${i};render()">${esc(colorName(c))}</button>`).join("")}</div>
-        ${p.colors.length > 1 ? `<p style="font-size:12.5px;color:var(--muted);margin-top:6px">${S.lang === "bn"
-          ? `ছবিতে ${esc(colorName(p.colors[0]))} রং দেখানো হয়েছে — অন্য রং বাছলেও ছবি বদলাবে না (Demo ছবি)।`
-          : `Photo shows ${esc(colorName(p.colors[0]))} — choosing another colour will not change the photo (demo image).`}</p>` : ""}
-        <div class="opt-label">${t("size")} <button type="button" class="size-guide-link" onclick="sizeGuide()"> ${S.lang === "bn" ? "Size Guide" : "Size Guide"}</button></div>
+        ${p.colors.length > 1 ? `<p style="font-size:13px;color:var(--muted);margin-top:4px">${S.lang === "bn"
+          ? `ছবিতে ${esc(colorName(p.photoColor || p.colors[0]))} রং দেখানো হয়েছে — অন্য রঙের ছবি এখনো যোগ হয়নি, delivery-র সময় রং দেখে নিতে পারবেন।`
+          : `Photo shows ${esc(colorName(p.photoColor || p.colors[0]))} — other colours have no photo yet; you can check the colour at delivery.`}</p>` : ""}
+        <div class="opt-label">${t("size")} <button type="button" class="size-guide-link tap44" onclick="sizeGuide()"> ${S.lang === "bn" ? "সাইজ গাইড" : "Size Guide"}</button></div>
         <div class="chips" role="group" aria-label="${t("size")}">${p.sizes.map((s, i) =>
-          `<button class="chip tap44 ${i === S.pd.size ? "active" : ""}" aria-pressed="${i === S.pd.size}" onclick="S.pd.size=${i};render()">${esc(s)}</button>`).join("")}</div>
-        ${!p.sizes.includes("S") ? `<p style="font-size:12.5px;color:var(--muted);margin-top:6px">${S.lang === "bn"
+          `<button class="chip tap44 ${i === S.pd.size ? "active" : ""}" aria-pressed="${i === S.pd.size}" onclick="S.pd.size=${i};render()">${esc(sizeLabel(s))}</button>`).join("")}</div>
+        ${p.sizes.includes("M") && !p.sizes.includes("S") ? `<p style="font-size:13px;color:var(--muted);margin-top:8px">${S.lang === "bn"
           ? "S size লাগলে order-এর নোটে লিখুন।" : "Need size S? Mention it in the order note."}</p>` : ""}
         <div class="opt-label">${t("qty")}</div>
         <div style="display:flex;align-items:center;gap:16px;flex-wrap:wrap">
           <span class="qty"><button class="tap44" aria-label="${S.lang === "bn" ? "পরিমাণ কমান" : "Decrease quantity"}" onclick="pdQty(-1)">−</button><b aria-live="polite">${S.pd.qty}</b><button class="tap44" aria-label="${S.lang === "bn" ? "পরিমাণ বাড়ান" : "Increase quantity"}" onclick="pdQty(1)">+</button></span>
-          <b style="color:var(--primary);font-size:19px">${S.lang === "bn" ? "মোট" : "Total"}: ${money(p.price * S.pd.qty)}</b>
+          <b style="color:var(--primary);font-size:20px">${S.lang === "bn" ? "মোট" : "Total"}: ${money(p.price * S.pd.qty)}</b>
         </div>
         <div class="pd-actions">
-          <button class="btn" ${p.stock ? "" : "disabled"} onclick="addToCart(${p.id},true,event)"> ${t("addCart")}</button>
-          <button class="btn order" ${p.stock ? "" : "disabled"} onclick="orderNow(${p.id},true)"> ${t("orderNow")}</button>
-          <button class="btn ghost" onclick="toggleWish(${p.id})">${wished ? "" : ""} ${t("wishlist")}</button>
-          <button class="btn ghost" onclick="shareProduct(${p.id})"> ${t("share")}</button>
-          <a class="btn ghost" target="_blank" rel="noopener" href="https://wa.me/8801000000000?text=${encodeURIComponent("আসসালামু আলাইকুম, আমি এই পণ্যটা অর্ডার করতে চাই: " + pName(p) + " — " + money(p.price) + " (" + p.code + ")")}">${IC.wa} WhatsApp</a>
-          <a class="btn ghost" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(location.href.split("#")[0] + "#product-" + p.id)}">${IC.fb} Facebook</a>
+          <button class="btn tap44" ${p.stock ? "" : "disabled"} onclick="addToCart(${p.id},true,event)"> ${t("addCart")}</button>
+          <button class="btn order tap44" ${p.stock ? "" : "disabled"} onclick="orderNow(${p.id},true)"> ${t("orderNow")}</button>
+          <button class="btn ghost tap44" onclick="toggleWish(${p.id})">${wished ? "" : ""} ${t("wishlist")}</button>
+          <button class="btn ghost tap44" onclick="shareProduct(${p.id})"> ${t("share")}</button>
+          <a class="btn ghost tap44" target="_blank" rel="noopener" href="${STORE_INFO.whatsapp}?text=${encodeURIComponent("আসসালামু আলাইকুম, আমি এই পণ্যটা অর্ডার করতে চাই: " + pName(p) + " — " + money(p.price) + " (" + p.code + ")")}">${IC.wa} WhatsApp</a>
+          <a class="btn ghost tap44" target="_blank" rel="noopener" href="https://www.facebook.com/sharer/sharer.php?u=${encodeURIComponent(location.href.split("#")[0] + "#product-" + p.id)}">${IC.fb} Facebook</a>
         </div>
         <div class="info-lines">
           <div> <b>${t("cod")}</b> — ${S.lang === "bn" ? "পণ্য হাতে পেয়ে টাকা দিন" : "Pay when you receive"}</div>
@@ -1048,21 +1097,21 @@ function productHTML(){
             ${S.lang === "bn" ? "(২টা+ পণ্যে ফ্রি)" : "(Free on 2+ items)"}</div>
           <div>↩ ${S.lang === "bn" ? "ত্রুটি/ভুল পণ্যে ৭ দিনে exchange" : "7-day exchange for defects/wrong item"}</div>
         </div>
-        <div class="size-rec"><h3>${S.lang === "bn" ? "আমার size কোনটা?" : "Which size fits me?"}</h3>
+        <div class="size-rec"><h2 style="font-size:16px;margin-bottom:4px">${S.lang === "bn" ? "আমার size কোনটা?" : "Which size fits me?"}</h2>
           <p>${S.lang === "bn" ? "বুকের মাপ (ইঞ্চি) লিখুন, size বলে দিচ্ছি।" : "Enter your chest measurement in inches."}</p>
           <form class="notify-form" onsubmit="event.preventDefault();sizeRec(this)">
             <label class="sr-only" for="chestInput" style="position:absolute;left:-9999px">${S.lang === "bn" ? "বুকের মাপ ইঞ্চিতে" : "Chest measurement in inches"}</label>
             <input id="chestInput" name="chest" inputmode="numeric" autocomplete="off" placeholder="${S.lang === "bn" ? "যেমন: ৪২" : "e.g. 42"}" required>
-            <button class="btn ghost" type="submit">${S.lang === "bn" ? "size জানুন" : "Find size"}</button>
+            <button class="btn ghost tap44" type="submit">${S.lang === "bn" ? "size জানুন" : "Find size"}</button>
             <span id="sizeRecOut" aria-live="polite"></span></form></div>
-        <div class="notify-box"><h3>${p.stock > 0
+        <div class="notify-box"><h2 style="font-size:16px;margin-bottom:4px">${p.stock > 0
             ? (S.lang === "bn" ? "Stock শেষ হলে জানাবো" : "Notify me when back in stock")
-            : (S.lang === "bn" ? "Stock শেষ — আবার এলে জানাবো" : "Out of stock — notify me")}</h3>
+            : (S.lang === "bn" ? "Stock শেষ — আবার এলে জানাবো" : "Out of stock — notify me")}</h2>
           <p>${S.lang === "bn" ? "মোবাইল নম্বর দিন, এই পণ্য আবার stock-এ এলে জানিয়ে দেব।" : "Leave your mobile number and we will tell you when it is back."}</p>
           <form class="notify-form" onsubmit="notifyStock(event,${p.id})">
             <label class="sr-only" for="notifyPhone" style="position:absolute;left:-9999px">${S.lang === "bn" ? "মোবাইল নম্বর" : "Mobile number"}</label>
             <input id="notifyPhone" name="phone" type="tel" autocomplete="tel" inputmode="tel" placeholder="01XXXXXXXXX" required>
-            <button class="btn" type="submit">${S.lang === "bn" ? "জানাবেন" : "Notify me"}</button></form></div>
+            <button class="btn tap44" type="submit">${S.lang === "bn" ? "জানাবেন" : "Notify me"}</button></form></div>
       </div>
     </div>
 
@@ -1073,27 +1122,24 @@ function productHTML(){
         <div><small>${bn2 ? "কাপড়" : "Fabric"}</small><b>${esc(bn2 ? sp.fabric : sp.fabricEn)}</b></div>
         <div><small>${bn2 ? "মাপ ও Fit" : "Size & Fit"}</small><b>${esc(bn2 ? sp.fit : sp.fitEn)}</b></div>
         <div><small>${bn2 ? "রং" : "Colours"}</small><b>${esc(p.colors.map(colorName).join(", "))}</b></div>
-        <div><small>SKU</small><b>${esc(p.code)}</b></div>
+        <div><small>${bn2 ? "পণ্য কোড" : "SKU"}</small><b>${esc(p.code)}</b></div>
         <div><small>${bn2 ? "বিক্রি হয়েছে" : "Sold"}</small><b>${p.sold}+</b></div>
-        <div><small>Stock</small><b>${p.stock} ${bn2 ? "টা" : "pcs"}</b></div>
+        <div><small>${bn2 ? "স্টক" : "Stock"}</small><b>${p.stock} ${bn2 ? "টা" : "pcs"}</b></div>
       </div>
       <p style="color:#33514E;margin-top:12px"> <b>${bn2 ? "যত্ন" : "Care"}:</b> ${bn2 ? esc(sp.care) : esc(sp.careEn)}
         ${bn2 ? "রঙে ছবির সঙ্গে আলোর কারণে সামান্য পার্থক্য হতে পারে।" : "Slight colour variation may occur due to lighting."}</p>
-      <p style="color:#33514E;margin-top:8px"> <b>Delivery:</b> ${bn2 ? "ঢাকায় ১–২ দিন, বাইরে ২–৪ দিন। ২টা+ পণ্যে delivery ফ্রি।" : "Dhaka 1–2 days, outside 2–4 days. Free on 2+ items."}
-        ↩ <b>Return:</b> ${bn2 ? "ত্রুটি/ভুল পণ্যে ৭ দিনে exchange।" : "7-day exchange for defects."}</p>
-      <p style="color:var(--muted);font-size:12.5px;margin-top:8px">${bn2
-        ? "বিক্রি, stock ও rating-এর সংখ্যা Demo data — আসল দোকানে আসল সংখ্যা বসবে।"
-        : "Sold, stock and rating numbers are demo data — real numbers will appear in the live store."}</p>`; })()}
+      <p style="color:#33514E;margin-top:8px"> <b>${bn2 ? "ডেলিভারি:" : "Delivery:"}</b> ${bn2 ? "ঢাকায় ১–২ দিন, বাইরে ২–৪ দিন। ২টা+ পণ্যে delivery ফ্রি।" : "Dhaka 1–2 days, outside 2–4 days. Free on 2+ items."}
+        ↩ <b>${bn2 ? "ফেরত:" : "Return:"}</b> ${bn2 ? "ত্রুটি/ভুল পণ্যে ৭ দিনে exchange।" : "7-day exchange for defects."}</p>
+      <p style="color:var(--muted);font-size:13px;margin-top:8px">${esc(bn2 ? (sp.specNote || "") : (sp.specNoteEn || ""))}
+        ${bn2 ? "বিক্রি, stock ও rating-এর সংখ্যাও Demo data।" : "Sold, stock and rating numbers are demo data too."}</p>`; })()}
     </div>
 
-    <div class="panel" style="margin-bottom:26px"><h2>${t("reviews")} (${p.reviews + mine.length})</h2>
-      <p style="color:var(--muted);font-size:13.5px;margin-bottom:8px">${t("demoReviewNote")}</p>
+    <div class="panel" style="margin-bottom:24px"><h2>${t("reviews")} (${p.reviews + mine.length})</h2>
+      <p style="color:var(--muted);font-size:14px;margin-bottom:8px">${t("demoReviewNote")}</p>
       ${reviews.map(r => `<div class="review"><div class="review-head"><b>${esc(S.lang === "bn" ? r.name : (r.nameEn || r.name))}</b>
         <span class="stars" style="color:#7A5E10" aria-label="${r.stars}/5">${stars(r.stars)}</span></div>
         <p>${esc(S.lang === "bn" ? r.text : (r.textEn || r.text))}</p>
-        <small style="color:var(--muted)">${r.date && !String(r.date).startsWith("Demo")
-          ? esc(r.date)
-          : (S.lang === "bn" ? "Demo রিভিউ — আসল তারিখ/ক্রেতা নয়" : "Demo review — not a real date/customer")}</small></div>`).join("")}
+        <small style="color:var(--muted)">${esc(S.lang === "bn" ? (r.date || "") : (r.dateEn || r.date || ""))}</small></div>`).join("")}
       <h3 style="margin:20px 0 12px">${t("writeReview")}</h3>
       <form class="form-grid" onsubmit="submitReview(event,${p.id})">
         <div class="star-pick" id="starPick" role="group" aria-label="${S.lang === "bn" ? "রেটিং বাছুন" : "Choose rating"}">${[1,2,3,4,5].map(n =>
@@ -1102,11 +1148,11 @@ function productHTML(){
         <div class="field"><label for="reviewName">${S.lang === "bn" ? "আপনার নাম" : "Your name"} *</label>
           <input id="reviewName" name="rname" autocomplete="name" required placeholder="${S.lang === "bn" ? "নাম লিখুন" : "Your name"}"></div>
         <div class="field"><label for="reviewText">${S.lang === "bn" ? "আপনার অভিজ্ঞতা" : "Your experience"} *</label>
-          <textarea id="reviewText" name="rtext" required rows="3" placeholder="${S.lang === "bn" ? "পণ্যটা কেমন লেগেছে লিখুন…" : "How was the product?"}"></textarea></div>
-        <button class="btn" type="submit">${S.lang === "bn" ? "রিভিউ পাঠান" : "Submit Review"}</button>
+          <textarea id="reviewText" name="rtext" autocomplete="off" required rows="3" placeholder="${S.lang === "bn" ? "পণ্যটা কেমন লেগেছে লিখুন…" : "How was the product?"}"></textarea></div>
+        <button class="btn tap44" type="submit">${S.lang === "bn" ? "রিভিউ পাঠান" : "Submit Review"}</button>
       </form></div>
 
-    <div class="panel qa-panel" style="margin-bottom:26px"><h2>${S.lang === "bn" ? "পণ্য নিয়ে প্রশ্ন" : "Questions about this product"}</h2>
+    <div class="panel qa-panel" style="margin-bottom:24px"><h2>${S.lang === "bn" ? "পণ্য নিয়ে প্রশ্ন" : "Questions about this product"}</h2>
       ${(S.qa[p.id] || []).map(q => `<div class="qa-item"><b>${esc(q.name)}:</b> ${esc(q.q)}
         ${q.a ? `<p class="qa-answer">Nejjo Fashion: ${esc(q.a)}</p>` : `<p class="qa-wait">${S.lang === "bn" ? "উত্তর শীঘ্রই দেওয়া হবে (Demo)" : "Answer coming soon (Demo)"}</p>`}</div>`).join("")
         || `<p style="color:var(--muted)">${S.lang === "bn" ? "এখনো কোনো প্রশ্ন নেই। প্রথম প্রশ্নটা আপনিই করুন।" : "No questions yet. Ask the first one."}</p>`}
@@ -1114,14 +1160,14 @@ function productHTML(){
         <label class="sr-only" for="qaName" style="position:absolute;left:-9999px">${S.lang === "bn" ? "আপনার নাম" : "Your name"}</label>
         <input id="qaName" name="qname" autocomplete="name" placeholder="${S.lang === "bn" ? "আপনার নাম" : "Your name"}" required>
         <label class="sr-only" for="qaText" style="position:absolute;left:-9999px">${S.lang === "bn" ? "আপনার প্রশ্ন" : "Your question"}</label>
-        <input id="qaText" name="qtext" placeholder="${S.lang === "bn" ? "প্রশ্ন লিখুন — যেমন: কাপড়টা কি সুতি?" : "Ask a question"}" required>
-        <button class="btn" type="submit">${S.lang === "bn" ? "প্রশ্ন পাঠান" : "Ask"}</button></form></div>
+        <input id="qaText" name="qtext" autocomplete="off" placeholder="${S.lang === "bn" ? "প্রশ্ন লিখুন — যেমন: কাপড়টা কি সুতি?" : "Ask a question"}" required>
+        <button class="btn tap44" type="submit">${S.lang === "bn" ? "প্রশ্ন পাঠান" : "Ask"}</button></form></div>
 
     <div class="sticky-buy"><div><span class="sticky-price"><b>${money(p.price)}</b>${p.old ? `<span class="old-price">${money(p.old)}</span>` : ""}</span>
       <small>${p.stock > 0 ? t("inStock") : t("outStock")}</small></div>
-      <button class="btn" ${p.stock ? "" : "disabled"} onclick="addToCart(${p.id},true,event)">${t("addCart")}</button>
-      <button class="btn order" ${p.stock ? "" : "disabled"} onclick="orderNow(${p.id},true)">${t("orderNow")}</button></div>
-    ${related.length ? `<section class="sec" style="padding-top:6px">
+      <button class="btn tap44" ${p.stock ? "" : "disabled"} onclick="addToCart(${p.id},true,event)">${t("addCart")}</button>
+      <button class="btn order tap44" ${p.stock ? "" : "disabled"} onclick="orderNow(${p.id},true)">${t("orderNow")}</button></div>
+    ${related.length ? `<section class="sec" style="padding-top:4px">
       <div class="sec-head"><h2>${t("related")}</h2></div>
       <div class="grid">${related.map(cardHTML).join("")}</div></section>` : ""}
   </div>`;
@@ -1131,7 +1177,7 @@ function sizeRec(form){
   const n = Number(raw.replace(/[^0-9]/g, ""));
   const out = document.querySelector("#sizeRecOut"); if (!out) return;
   if (!n || n < 30 || n > 60){ out.textContent = S.lang === "bn" ? "সঠিক মাপ লিখুন (৩০–৬০)" : "Enter 30–60"; return; }
-  const size = n <= 38 ? "M" : n <= 42 ? "L" : n <= 46 ? "XL" : "XXL";
+  const size = n <= 36 ? "S" : n <= 38 ? "M" : n <= 40 ? "L" : n <= 42 ? "XL" : "XXL";
   out.textContent = (S.lang === "bn" ? "আপনার size: " : "Your size: ") + size;
 }
 function notifyStock(e, id){
@@ -1153,7 +1199,7 @@ function zoomImg(src, name){
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px">
       <h2>${S.lang === "bn" ? "বড় ছবি" : "Zoom"}</h2>
       <button class="x-btn tap44" aria-label="${closeLabel()}" onclick="closeModal()"></button></div>
-    <img class="zoom-img" src="${src}" alt="${esc(label)}"></div>`;
+    <img class="zoom-img" src="${src}"${imgWH(src)} alt="${esc(label)}"></div>`;
   showModal();
 }
 let lastFocusEl = null;
@@ -1257,11 +1303,11 @@ function cartTotals(area){
 function cartItemsHTML(inDrawer){
   if (!S.cart.length) return `<div class="empty"><div class="big"></div>
     <h3>${t("emptyCart")}</h3><p>${t("emptyCartP")}</p>
-    <p style="margin-top:15px"><button class="btn" onclick="closeDrawer();openShop('all')">${t("startShop")}</button></p></div>`;
+    <p style="margin-top:16px"><button class="btn tap44" onclick="closeDrawer();openShop('all')">${t("startShop")}</button></p></div>`;
   return S.cart.map((i, idx) => { const p = findP(i.id); if (!p) return ""; return `
-    <div class="cart-item"><img src="${p.img}" alt="${esc(pName(p))}">
+    <div class="cart-item"><img src="${p.img}"${imgWH(p.img)} alt="${esc(pName(p))}">
       <div class="grow"><h3>${esc(pName(p))}</h3>
-        <div class="muted">${esc(colorName(i.color))} • ${esc(i.size)} • ${money(p.price)}</div>
+        <div class="muted">${esc(colorName(i.color))} • ${esc(sizeLabel(i.size))} • ${money(p.price)}</div>
         <div class="row">
           <span class="qty small"><button class="tap44" aria-label="${S.lang === "bn" ? "পরিমাণ কমান" : "Decrease quantity"}: ${esc(pName(p))}" onclick="cartQty(${idx},-1)">−</button><b aria-live="polite">${i.qty}</b>
             <button class="tap44" aria-label="${S.lang === "bn" ? "পরিমাণ বাড়ান" : "Increase quantity"}: ${esc(pName(p))}" onclick="cartQty(${idx},1)">+</button></span>
@@ -1273,10 +1319,10 @@ function summaryHTML(withCoupon){
   const x = cartTotals();
   return `<div class="sum-row"><span>${t("subtotal")} (${x.qty})</span><b>${money(x.sub)}</b></div>
     ${x.couponDisc ? `<div class="sum-row"><span>${t("discount")} (${esc(S.coupon)})</span><b style="color:var(--success)">− ${money(x.couponDisc)}</b></div>` : ""}
-    ${x.pointsDisc ? `<div class="sum-row"><span>Loyalty points</span><b style="color:var(--success)">− ${money(x.pointsDisc)}</b></div>` : ""}
-    <label class="points-row"><input type="checkbox" aria-label="${S.lang === "bn" ? "Loyalty point ব্যবহার করুন" : "Use loyalty points"}" ${S.usePoints ? "checked" : ""} onchange="S.usePoints=this.checked;render()">
+    ${x.pointsDisc ? `<div class="sum-row"><span>${S.lang === "bn" ? "লয়্যালটি পয়েন্ট" : "Loyalty points"}</span><b style="color:var(--success)">− ${money(x.pointsDisc)}</b></div>` : ""}
+    <label class="points-row"><input type="checkbox" id="usePoints" name="use-points" autocomplete="off" aria-label="${S.lang === "bn" ? "Loyalty point ব্যবহার করুন" : "Use loyalty points"}" ${S.usePoints ? "checked" : ""} onchange="S.usePoints=this.checked;render()">
       <span>${S.lang === "bn"
-        ? `Loyalty point ব্যবহার করুন (${S.points} point = ${money(Math.min(S.points,200))} পর্যন্ত ছাড়, Demo)`
+        ? `লয়্যালটি পয়েন্ট ব্যবহার করুন (${S.points} পয়েন্ট = ${money(Math.min(S.points,200))} পর্যন্ত ছাড়, Demo)`
         : `Use loyalty points (${S.points} points = up to ${money(Math.min(S.points,200))} off, Demo)`}</span></label>
     <div class="sum-row"><span>${t("delivery")}</span>
       ${x.del === 0 && x.qty ? `<span class="free">${t("free")} </span>` : `<b>${money(x.del)}</b>`}</div>
@@ -1285,9 +1331,11 @@ function summaryHTML(withCoupon){
       <div class="free-progress"><i style="width:55%"></i></div>` : ""}
     ${x.qty >= 2 ? `<div class="free-progress full"><i style="width:100%"></i></div>` : ""}
     ${withCoupon ? `<div class="coupon-row">
-      <label class="sr-only" for="couponInput" style="position:absolute;left:-9999px">Coupon code</label>
-      <input id="couponInput" autocomplete="off" placeholder="Coupon code (WELCOME10)" value="${esc(S.coupon || "")}">
-      <button class="btn ghost" onclick="applyCoupon()">${S.lang === "bn" ? "লাগান" : "Apply"}</button></div>` : ""}
+      <label class="sr-only" for="couponInput" style="position:absolute;left:-9999px">${S.lang === "bn" ? "কুপন কোড" : "Coupon code"}</label>
+      <input id="couponInput" name="coupon" autocomplete="off" placeholder="${S.lang === "bn" ? "কুপন কোড (WELCOME10)" : "Coupon code (WELCOME10)"}" value="${esc(S.coupon || "")}">
+      <button class="btn ghost tap44" onclick="applyCoupon()">${S.lang === "bn" ? "লাগান" : "Apply"}</button></div>
+      <details class="coupon-info"><summary class="tap44">${S.lang === "bn" ? "Coupon-এর শর্ত দেখুন" : "Coupon terms"}</summary>
+        <ul>${COUPON_INFO.map(c => `<li><b>${esc(c.code)}</b> — ${esc(S.lang === "bn" ? c.bn : c.en)}</li>`).join("")}</ul></details>` : ""}
     <div class="sum-row total"><span>${t("total")}</span><span>${money(x.total)}</span></div>`;
 }
 function applyCoupon(){
@@ -1321,8 +1369,8 @@ function openDrawer(){
       <button class="x-btn tap44" aria-label="${closeLabel()}" onclick="closeDrawer()"></button></div>
     <div class="drawer-body">${cartItemsHTML(true)}</div>
     ${S.cart.length ? `<div class="drawer-foot">${summaryHTML(false)}
-      <button class="btn block" style="margin-top:13px" onclick="closeDrawer();go('checkout')">${t("checkout")} →</button>
-      <button class="btn ghost block" style="margin-top:9px" onclick="closeDrawer();go('cart')">${S.lang === "bn" ? "কার্ট page দেখুন" : "View Cart Page"}</button>
+      <button class="btn block tap44" style="margin-top:12px" onclick="closeDrawer();go('checkout')">${t("checkout")} →</button>
+      <button class="btn ghost block tap44" style="margin-top:8px" onclick="closeDrawer();go('cart')">${S.lang === "bn" ? "কার্ট page দেখুন" : "View Cart Page"}</button>
     </div>` : ""}`;
   drawer.classList.add("show"); $("#overlay").classList.add("show");
   if (wasOpen && activeLabel){
@@ -1345,10 +1393,10 @@ function closeDrawer(){
 }
 function cartHTML(){
   return `<div class="wrap"><div class="page-title"><h1> ${t("cart")}</h1></div>
-    <div class="two-col"><div>${cartItemsHTML(false)}
-      ${S.cart.length ? `<button class="btn ghost" onclick="openShop('all')">← ${t("continueShop")}</button>` : ""}</div>
+    <div class="two-col"><div><h2 style="position:absolute;left:-9999px">${S.lang === "bn" ? "কার্টের পণ্য" : "Cart items"}</h2>${cartItemsHTML(false)}
+      ${S.cart.length ? `<button class="btn ghost tap44" onclick="openShop('all')">← ${t("continueShop")}</button>` : ""}</div>
     <aside class="summary"><h2>${S.lang === "bn" ? "হিসাব" : "Summary"}</h2>${summaryHTML(true)}
-      <button class="btn block" style="margin-top:15px" ${S.cart.length ? "" : "disabled"}
+      <button class="btn block tap44" style="margin-top:16px" ${S.cart.length ? "" : "disabled"}
         onclick="go('checkout')">${t("checkout")} →</button></aside></div></div>`;
 }
 
@@ -1360,9 +1408,9 @@ const PAY = {
   card: { bn:"কার্ড", en:"Card", ic:"", d_bn:"Visa / Mastercard (Demo)", d_en:"Visa / Mastercard (Demo)" }
 };
 function checkoutHTML(){
-  if (!S.cart.length) return `<div class="wrap"><div class="empty" style="margin-top:34px">
+  if (!S.cart.length) return `<div class="wrap"><div class="empty" style="margin-top:32px">
     <div class="big"></div><h1>${t("emptyCart")}</h1><p>${t("emptyCartP")}</p>
-    <p style="margin-top:15px"><button class="btn" onclick="openShop('all')">${t("startShop")}</button></p></div></div>`;
+    <p style="margin-top:16px"><button class="btn tap44" onclick="openShop('all')">${t("startShop")}</button></p></div></div>`;
   const u = S.user || {}; const cf = S.coForm;
   // জেলা অনুযায়ী delivery এলাকা/charge ঠিক হবে — অমিল হবে না
   S.checkout.area = (cf.district || "ঢাকা") === "ঢাকা" ? "in" : "out";
@@ -1386,23 +1434,23 @@ function checkoutHTML(){
         <textarea id="coAddress" name="address" rows="2" autocomplete="street-address" aria-describedby="err-address" oninput="S.coForm.address=this.value;saveAll()" placeholder="${S.lang === "bn" ? "বাসা/হোল্ডিং, রোড, এলাকা" : "House, road, area"}">${esc(cf.address || "")}</textarea>
         <div class="err" id="err-address" role="alert">${S.lang === "bn" ? "ঠিকানা লিখুন" : "Please enter your address"}</div></div>
       <div class="field"><label for="coDistrict">${S.lang === "bn" ? "জেলা" : "District"}</label>
-        <select id="coDistrict" name="district" autocomplete="address-level1" onchange="S.coForm.district=this.value;S.checkout.area=this.value==='ঢাকা'?'in':'out';saveAll();render()">${DISTRICTS.map(d => `<option ${cf.district === d ? "selected" : ""}>${d}</option>`).join("")}</select></div>
-      <div><div class="opt-label" style="margin-top:2px">${S.lang === "bn" ? "ডেলিভারি এলাকা" : "Delivery area"} *</div>
-        <div style="display:grid;gap:10px">
+        <select id="coDistrict" name="district" autocomplete="address-level1" onchange="S.coForm.district=this.value;S.checkout.area=this.value==='ঢাকা'?'in':'out';saveAll();render()">${DISTRICTS.map(d => `<option value="${d}" ${cf.district === d ? "selected" : ""}>${districtLabel(d)}</option>`).join("")}</select></div>
+      <div><div class="opt-label" style="margin-top:0px">${S.lang === "bn" ? "ডেলিভারি এলাকা" : "Delivery area"} *</div>
+        <div style="display:grid;gap:8px">
           ${[["in", S.lang === "bn" ? "ঢাকার ভিতরে" : "Inside Dhaka", S.settings.deliveryIn],
              ["out", S.lang === "bn" ? "ঢাকার বাইরে" : "Outside Dhaka", S.settings.deliveryOut]].map(([v, l, c]) =>
             `<label class="radio-card ${S.checkout.area === v ? "active" : ""}">
-              <input type="radio" name="area" value="${v}" ${S.checkout.area === v ? "checked" : ""}
+              <input type="radio" id="area-${v}" name="area" autocomplete="off" value="${v}" ${S.checkout.area === v ? "checked" : ""}
                 onchange="setCheckoutArea('${v}')">
               <span><b>${l}</b><small>${t("delivery")}: ${money(c)}${cartCount() >= 2 ? " • " + t("free") + " " : ""}</small></span></label>`).join("")}
         </div>
-        <p style="font-size:12.5px;color:var(--muted);margin-top:7px">${S.lang === "bn"
+        <p style="font-size:13px;color:var(--muted);margin-top:8px">${S.lang === "bn"
           ? "Delivery charge জেলা অনুযায়ী ঠিক হয় — জেলা বদলালে এলাকাও বদলে যাবে।"
           : "Delivery charge follows your district — changing district updates the area."}</p></div>
       <div><div class="opt-label">${S.lang === "bn" ? "Payment বাছুন" : "Choose payment"} *</div>
         <div class="pay-grid">${payOptions.map(k =>
           `<label class="radio-card ${S.checkout.pay === k ? "active" : ""}">
-            <input type="radio" name="pay" value="${k}" ${S.checkout.pay === k ? "checked" : ""}
+            <input type="radio" id="pay-${k}" name="pay" autocomplete="off" value="${k}" ${S.checkout.pay === k ? "checked" : ""}
               onchange="S.checkout.pay='${k}';render()">
             <span><b>${PAY[k].ic} ${PAY[k][S.lang]}</b><small>${PAY[k]["d_" + S.lang]}</small></span></label>`).join("")}
         </div>
@@ -1414,22 +1462,22 @@ function checkoutHTML(){
           placeholder="${S.lang === "bn" ? "যেমন: বাজারের পাশে, মসজিদের সামনে" : "e.g. Near the market"}"></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
         <div class="field"><label for="coSlot">${S.lang === "bn" ? "Delivery-র সময়" : "Delivery time"}</label>
-          <select id="coSlot" name="slot" onchange="S.coForm.slot=this.value;saveAll()">
+          <select id="coSlot" name="slot" autocomplete="off" onchange="S.coForm.slot=this.value;saveAll()">
             ${["যেকোনো সময়","সকাল ৯টা – দুপুর ১টা","দুপুর ১টা – বিকাল ৫টা","বিকাল ৫টা – রাত ৯টা"]
               .map(s => `<option value="${s}" ${cf.slot === s ? "selected" : ""}>${slotLabel(s)}</option>`).join("")}</select></div>
         <label class="radio-card ${cf.gift ? "active" : ""}" style="align-self:end">
-          <input type="checkbox" name="gift" ${cf.gift ? "checked" : ""} onchange="S.coForm.gift=this.checked;saveAll();render()">
-          <span><b> ${S.lang === "bn" ? "Gift wrap" : "Gift wrap"}</b><small>${S.lang === "bn" ? "Demo-তে ফ্রি" : "Free in demo"}</small></span></label>
+          <input type="checkbox" id="coGift" name="gift" autocomplete="off" ${cf.gift ? "checked" : ""} onchange="S.coForm.gift=this.checked;saveAll();render()">
+          <span><b> ${S.lang === "bn" ? "গিফট মোড়ক" : "Gift wrap"}</b><small>${S.lang === "bn" ? "Demo-তে ফ্রি" : "Free in demo"}</small></span></label>
       </div>
       <div class="field"><label for="coNote">${S.lang === "bn" ? "নোট (না দিলেও চলবে)" : "Note (optional)"}</label>
-        <textarea id="coNote" name="note" rows="2" oninput="S.coForm.note=this.value;saveAll()">${esc(cf.note || "")}</textarea></div>
-      <button class="btn block" type="submit" style="padding:15px">
+        <textarea id="coNote" name="note" autocomplete="off" rows="2" placeholder="${S.lang === "bn" ? "বিশেষ কিছু জানাতে চাইলে লিখুন" : "Anything we should know"}" oninput="S.coForm.note=this.value;saveAll()">${esc(cf.note || "")}</textarea></div>
+      <button class="btn block tap44" type="submit" style="padding:16px">
         ${S.lang === "bn" ? "অর্ডার নিশ্চিত করুন" : "Confirm Order"} — ${money(cartTotals().total)}</button>
     </form>
     <aside class="summary"><h2>${S.lang === "bn" ? "অর্ডারের হিসাব" : "Order Summary"}</h2>
       ${S.cart.map(i => { const p = findP(i.id); return p ?
         `<div class="sum-row"><span>${esc(pName(p))} × ${i.qty}</span><b>${money(p.price * i.qty)}</b></div>` : ""; }).join("")}
-      <div style="border-top:1px solid var(--border);margin-top:8px;padding-top:6px">${summaryHTML(true)}</div>
+      <div style="border-top:1px solid var(--border);margin-top:8px;padding-top:4px">${summaryHTML(true)}</div>
     </aside>
   </div></div>`;
 }
@@ -1490,23 +1538,23 @@ function submitOrder(e){
 function paymentModal(){
   const o = pendingOrder, pay = PAY[o.pay];
   $("#modalWrap").innerHTML = `<div class="modal">
-    <div style="text-align:center"><div style="font-size:46px">${pay.ic}</div>
-      <h2>${pay[S.lang]} Payment</h2>
-      <div class="demo-note"> DEMO PAYMENT — ${S.lang === "bn"
+    <div style="text-align:center"><div style="font-size:44px">${pay.ic}</div>
+      <h2>${pay[S.lang]} ${S.lang === "bn" ? "পেমেন্ট" : "Payment"}</h2>
+      <div class="demo-note"> ${S.lang === "bn" ? "ডেমো পেমেন্ট" : "DEMO PAYMENT"} — ${S.lang === "bn"
         ? "আসল টাকা কাটবে না। PIN, OTP বা card নম্বর এখানে চাওয়া হয় না। আসল দোকানে payment gateway বসলে এই জায়গায় আসল payment page আসবে।"
         : "No real money will be charged. No PIN, OTP or card number is asked here."}</div>
       <div class="order-id">${money(o.total)}</div>
       <p style="color:var(--muted);font-size:14px">${S.lang === "bn" ? "Order" : "Order"}: ${o.id} • ${esc(o.name)}</p>
-      <button class="btn block" style="margin-top:18px;padding:14px" onclick="finishOrder()">
+      <button class="btn block tap44" style="margin-top:16px;padding:12px" onclick="finishOrder()">
          ${S.lang === "bn" ? "Demo payment সম্পন্ন করুন" : "Complete Demo Payment"}</button>
-      <button class="btn ghost block" style="margin-top:9px" onclick="closeModal()">
+      <button class="btn ghost block tap44" style="margin-top:8px" onclick="closeModal()">
         ${S.lang === "bn" ? "বাতিল করুন" : "Cancel"}</button>
     </div></div>`;
   showModal();
 }
 function finishOrder(){
   const o = pendingOrder; if (!o) return;
-  o.items.forEach(i => { const p = findP(i.id); if (p) p.stock = Math.max(0, p.stock - i.qty); });
+  o.items.forEach(i => { const p = findP(i.id); if (p){ p.stock = Math.max(0, p.stock - i.qty); p._edited = true; } });
   const spent = cartTotals().pointsDisc || 0;
   o.pointsEarned = Math.floor(o.total / 100); o.pointsSpent = spent;
   S.points = Math.max(0, S.points - spent) + o.pointsEarned; S.usePoints = false;
@@ -1515,13 +1563,13 @@ function finishOrder(){
 }
 function successHTML(){
   const o = S.lastOrder;
-  if (!o) return `<div class="wrap"><div class="empty" style="margin-top:34px"><div class="big"></div>
+  if (!o) return `<div class="wrap"><div class="empty" style="margin-top:32px"><div class="big"></div>
     <h1>${S.lang === "bn" ? "এখনো কোনো order হয়নি" : "No order yet"}</h1>
-    <p style="margin-top:14px"><button class="btn" onclick="openShop('all')">${t("startShop")}</button></p></div></div>`;
+    <p style="margin-top:12px"><button class="btn tap44" onclick="openShop('all')">${t("startShop")}</button></p></div></div>`;
   return `<div class="wrap"><div class="success-box reveal in">
     <div class="tick" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5L19.5 7"/></svg></div>
-    <h1 style="font-size:27px">${S.lang === "bn" ? "অর্ডার সফল হয়েছে!" : "Order Placed!"}</h1>
-    <p style="color:var(--muted);margin-top:7px">${S.lang === "bn"
+    <h1 style="font-size:28px">${S.lang === "bn" ? "অর্ডার সফল হয়েছে!" : "Order Placed!"}</h1>
+    <p style="color:var(--muted);margin-top:8px">${S.lang === "bn"
       ? "ধন্যবাদ! আমাদের টিম শীঘ্রই কল করে order confirm করবে।"
       : "Thank you! Our team will call soon to confirm your order."}</p>
     <div class="order-id">${S.lang === "bn" ? "Order নম্বর" : "Order ID"}: ${o.id}</div>
@@ -1530,11 +1578,11 @@ function successHTML(){
         <span>${p ? esc(pName(p)) : "Product"} × ${i.qty}</span><b>${money(i.price * i.qty)}</b></div>`; }).join("")}
       <div class="sum-row"><span>${t("delivery")}</span><b>${o.delivery ? money(o.delivery) : t("free")}</b></div>
       <div class="sum-row total"><span>${t("total")} (${PAY[o.pay][S.lang]})</span><span>${money(o.total)}</span></div>
-      ${o.pointsEarned ? `<div class="sum-row"><span>Loyalty point পেয়েছেন</span><b>+${o.pointsEarned} point</b></div>` : ""}
+      ${o.pointsEarned ? `<div class="sum-row"><span>${S.lang === "bn" ? "লয়্যালটি পয়েন্ট পেয়েছেন" : "Loyalty points earned"}</span><b>+${o.pointsEarned} ${S.lang === "bn" ? "পয়েন্ট" : "points"}</b></div>` : ""}
     </div>
-    <div style="display:flex;gap:10px;margin-top:22px;flex-wrap:wrap">
-      <button class="btn" style="flex:1;justify-content:center" onclick="goTrack('${o.id}')"> ${t("track")}</button>
-      <button class="btn ghost" style="flex:1;justify-content:center" onclick="openShop('all')">${t("continueShop")}</button>
+    <div style="display:flex;gap:8px;margin-top:20px;flex-wrap:wrap">
+      <button class="btn tap44" style="flex:1;justify-content:center" onclick="goTrack('${o.id}')"> ${t("track")}</button>
+      <button class="btn ghost tap44" style="flex:1;justify-content:center" onclick="openShop('all')">${t("continueShop")}</button>
     </div></div></div>`;
 }
 
@@ -1555,20 +1603,20 @@ function trackHTML(){
   return `<div class="wrap" style="max-width:760px">
     <div class="page-title"><h1> ${t("track")}</h1>
       <p>${S.lang === "bn" ? "Order নম্বর অথবা মোবাইল নম্বর দিন।" : "Enter order ID or mobile number."}</p>
-      <p class="track-demo-hint">${S.lang === "bn" ? "Demo order দিয়ে test করতে চাইলে" : "To test with the demo order"} <button type="button" onclick="trackQuery='DEMO-1001';render()">DEMO-1001</button></p></div>
-    <form class="panel" style="display:flex;gap:9px;margin:18px 0" onsubmit="event.preventDefault();trackQuery=this.q.value;render()">
+      <p class="track-demo-hint">${S.lang === "bn" ? "Demo order দিয়ে test করতে চাইলে" : "To test with the demo order"} <button type="button" class="tap44" onclick="trackQuery='DEMO-1001';render()">DEMO-1001</button></p></div>
+    <form class="panel" style="display:flex;gap:8px;margin:16px 0" onsubmit="event.preventDefault();trackQuery=this.q.value;render()">
       <label class="sr-only" for="trackInput" style="position:absolute;left:-9999px">${S.lang === "bn" ? "Order নম্বর বা মোবাইল নম্বর" : "Order ID or mobile number"}</label>
       <input id="trackInput" name="q" autocomplete="off" value="${esc(q)}" placeholder="${S.lang === "bn" ? "Order নম্বর বা 01XXXXXXXXX" : "Order ID or 01XXXXXXXXX"}"
-        style="flex:1;border:1.5px solid var(--border);border-radius:11px;padding:12px 14px;min-width:0;outline:none">
-      <button class="btn" type="submit">${S.lang === "bn" ? "খুঁজুন" : "Track"}</button></form>
+        style="flex:1;border:1.5px solid var(--border);border-radius:11px;padding:12px 12px;min-width:0;outline:none">
+      <button class="btn tap44" type="submit">${S.lang === "bn" ? "খুঁজুন" : "Track"}</button></form>
     ${q && !found.length ? `<div class="empty"><div class="big"></div>
-      <h3>${S.lang === "bn" ? "এই নম্বরে কোনো order পাওয়া যায়নি" : "No order found"}</h3>
+      <h2 style="color:#034746;font-size:var(--fs-4);margin-bottom:4px">${S.lang === "bn" ? "এই নম্বরে কোনো order পাওয়া যায়নি" : "No order found"}</h2>
       <p>${S.lang === "bn" ? "নম্বরটা আবার দেখে চেষ্টা করুন।" : "Please check the number and try again."}</p></div>` : ""}
-    ${found.map(o => `<div class="panel" style="margin-bottom:18px">
+    ${found.map(o => `<div class="panel" style="margin-bottom:16px">
       <div style="display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px">
-        <h2 style="font-size:19px">${o.id} ${o.demo ? '<span class="demo-badge">DEMO</span>' : ""}</h2>
+        <h2 style="font-size:20px">${o.id} ${o.demo ? '<span class="demo-badge">DEMO</span>' : ""}</h2>
         <span class="pill ${o.status >= 3 ? "done" : "warn"}">${statusLabel(o)}</span></div>
-      <p style="color:var(--muted);font-size:14px;margin:6px 0 4px">${esc(o.name)} • ${esc(o.address)} •
+      <p style="color:var(--muted);font-size:14px;margin:4px 0 4px">${esc(demoName(o))} • ${esc(demoAddr(o))} •
         ${t("total")} ${money(o.total)} (${PAY[o.pay][S.lang]})</p>
       <div class="timeline">${STATUS.map((s, i) => `
         <div class="tl-step ${i < o.status ? "done" : i === o.status ? "now" : "pending"}">
@@ -1585,9 +1633,9 @@ function wishlistHTML(){
   const list = S.wishlist.map(findP).filter(Boolean);
   return `<div class="wrap"><div class="page-title"><h1> ${t("wishlist")}</h1>
     <p>${list.length} ${t("results")}</p></div>
-    ${list.length ? `<div class="grid" style="padding-bottom:30px">${list.map(cardHTML).join("")}</div>`
-      : `<div class="empty"><div class="big"></div><h3>${S.lang === "bn" ? "পছন্দের তালিকা খালি" : "Wishlist is empty"}</h3>
-         <p style="margin-top:14px"><button class="btn" onclick="openShop('all')">${t("startShop")}</button></p></div>`}
+    ${list.length ? `<div class="grid" style="padding-bottom:28px">${list.map(cardHTML).join("")}</div>`
+      : `<div class="empty"><div class="big"></div><h2 style="color:#034746;font-size:var(--fs-4);margin-bottom:4px">${S.lang === "bn" ? "পছন্দের তালিকা খালি" : "Wishlist is empty"}</h2>
+         <p style="margin-top:12px"><button class="btn tap44" onclick="openShop('all')">${t("startShop")}</button></p></div>`}
   </div>`;
 }
 let authTab = "login";
@@ -1604,27 +1652,27 @@ function accountHTML(){
             : `<p style="color:var(--muted)">${S.lang === "bn"
               ? "এই মোবাইল নম্বরে এখনো order নেই। Order করার সময় একই নম্বর দিলে এখানে দেখা যাবে।"
               : "No orders with this mobile number yet."}</p>`}
-          <p style="margin-top:15px"><button class="btn ghost" onclick="go('track')"> ${t("track")}</button></p></div>
+          <p style="margin-top:16px"><button class="btn ghost tap44" onclick="go('track')"> ${t("track")}</button></p></div>
         <aside class="panel"><h2>${t("account")}</h2>
-          <div class="points-card"><small>Loyalty Points (Demo)</small><b>${S.points} point</b>
-            <span>100 টাকায় 1 point, checkout-এ 1 point = 1 টাকা ছাড় (সর্বোচ্চ 200)</span></div>
-          <p style="display:grid;gap:10px">
-            <button class="btn ghost block" onclick="go('wishlist')"> ${t("wishlist")} (${S.wishlist.length})</button>
-            <button class="btn ghost block" onclick="openDrawer()"> ${t("cart")} (${cartCount()})</button>
-            <button class="btn block" onclick="S.user=null;saveAll();toast('Logout ');render()">Logout</button></p>
+          <div class="points-card"><small>${S.lang === "bn" ? "লয়্যালটি পয়েন্ট (Demo)" : "Loyalty Points (Demo)"}</small><b>${S.points} ${S.lang === "bn" ? "পয়েন্ট" : "points"}</b>
+            <span>${S.lang === "bn" ? "100 টাকায় 1 পয়েন্ট, checkout-এ 1 পয়েন্ট = 1 টাকা ছাড় (সর্বোচ্চ 200)" : "1 point per ৳100, 1 point = ৳1 off at checkout (max 200)"}</span></div>
+          <p style="display:grid;gap:8px">
+            <button class="btn ghost block tap44" onclick="go('wishlist')"> ${t("wishlist")} (${S.wishlist.length})</button>
+            <button class="btn ghost block tap44" onclick="openDrawer()"> ${t("cart")} (${cartCount()})</button>
+            <button class="btn block tap44" onclick="S.user=null;saveAll();toast(S.lang === 'bn' ? 'লগআউট হয়েছে' : 'Logged out');render()">${S.lang === "bn" ? "লগআউট" : "Logout"}</button></p>
           <div class="demo-note">${S.lang === "bn"
             ? "Demo account — তথ্য শুধু এই browser-এ থাকে। আসল account-এর জন্য backend লাগবে।"
             : "Demo account — data stays in this browser only."}</div></aside>
       </div></div>`;
   }
   return `<div class="wrap"><div class="auth-box panel">
-    <h1 style="font-size:25px;text-align:center;margin-bottom:6px"> ${t("account")}</h1>
-    <p style="text-align:center;color:var(--muted);margin-bottom:18px">${S.lang === "bn"
+    <h1 style="font-size:24px;text-align:center;margin-bottom:4px"> ${t("account")}</h1>
+    <p style="text-align:center;color:var(--muted);margin-bottom:16px">${S.lang === "bn"
       ? "Demo login — যেকোনো নাম ও মোবাইল দিলেই হবে, password লাগবে না।"
       : "Demo login — any name and mobile works, no password."}</p>
     <div class="tabs">
-      <button class="${authTab === "login" ? "active" : ""}" onclick="authTab='login';render()">Login</button>
-      <button class="${authTab === "register" ? "active" : ""}" onclick="authTab='register';render()">Register</button></div>
+      <button class="tap44 ${authTab === "login" ? "active" : ""}" aria-pressed="${authTab === "login"}" onclick="authTab='login';render()">${S.lang === "bn" ? "লগইন" : "Login"}</button>
+      <button class="tap44 ${authTab === "register" ? "active" : ""}" aria-pressed="${authTab === "register"}" onclick="authTab='register';render()">${S.lang === "bn" ? "রেজিস্টার" : "Register"}</button></div>
     <form class="form-grid" onsubmit="doAuth(event)">
       <div class="field"><label for="authName">${S.lang === "bn" ? "নাম" : "Name"} *</label>
         <input id="authName" name="name" autocomplete="name" required placeholder="${S.lang === "bn" ? "আপনার নাম" : "Your name"}"></div>
@@ -1632,8 +1680,8 @@ function accountHTML(){
         <input id="authPhone" name="phone" type="tel" autocomplete="tel" required inputmode="tel" placeholder="01XXXXXXXXX / +8801XXXXXXXXX"></div>
       ${authTab === "register" ? `<div class="field"><label for="authEmail">Email</label>
         <input id="authEmail" name="email" type="email" autocomplete="email" placeholder="your@email.com"></div>` : ""}
-      <button class="btn block" type="submit" style="padding:13px">
-        ${authTab === "login" ? "Login" : (S.lang === "bn" ? "Account খুলুন" : "Create Account")} (Demo)</button>
+      <button class="btn block tap44" type="submit" style="padding:12px">
+        ${authTab === "login" ? (S.lang === "bn" ? "লগইন" : "Login") : (S.lang === "bn" ? "Account খুলুন" : "Create Account")} (Demo)</button>
     </form></div></div>`;
 }
 function doAuth(e){
@@ -1654,16 +1702,16 @@ function doAuth(e){
 const INFO = {
   about:{ bn:["আমাদের সম্পর্কে","<p>আমরা বিশ্বাস করি, ভালো পোশাক মানেই শুধু সুন্দর রং নয় — কাপড়ের মান, বুননের কাজ আর সঠিক দাম, তিনটাই একসঙ্গে।</p><p>প্রতিটা পণ্য পাঠানোর আগে আমরা নিজে দেখে নিই, যাতে ছবিতে যা দেখেছেন, হাতে পেয়েও তাই পান। সারা দেশে ক্যাশ অন ডেলিভারি, বিকাশ, নগদ ও কার্ডে payment-এর ব্যবস্থা আছে।</p><p>শাড়ি, থ্রি পিস, পাঞ্জাবি, গেঞ্জি, হুডি ও প্যান্ট — মহিলা ও পুরুষ, দুজনের জন্যই সংগ্রহ রাখি। Delivery-র সামনে পণ্য দেখে টাকা দেওয়ার সুযোগ থাকে, যাতে নিশ্চিন্তে কেনা যায়।</p><p><b>নোট:</b> এটি Demo website — আসল দোকানের গল্প, বছর ও ঠিকানা এখানে বসবে।</p>"],
           en:["About Us","<p>Good clothing means fabric quality, weaving and a fair price together.</p><p>We check every product before sending. Cash on delivery, bKash, Nagad and card payment nationwide.</p><p><b>Note:</b> This is a Demo website.</p>"] },
-  contact:{ bn:["যোগাযোগ করুন","<p>কল: <a href=\"tel:+8801000000000\">01XXX-XXXXXX (Demo)</a><br>WhatsApp: <a href=\"https://wa.me/8801000000000\" target=\"_blank\" rel=\"noopener\">01XXX-XXXXXX (Demo)</a><br> Email: hello@nejjofashion.example<br> ঠিকানা: ঢাকা, বাংলাদেশ (Demo)</p><p>সকাল ৯টা – রাত ১০টা, প্রতিদিন। অথবা নিচের AI chat-এ প্রশ্ন করুন — সঙ্গে সঙ্গে উত্তর পাবেন।</p>"],
-            en:["Contact","<p> Call: 01XXX-XXXXXX (Demo)<br> WhatsApp: 01XXX-XXXXXX (Demo)<br> hello@nejjofashion.example<br> Dhaka, Bangladesh (Demo)</p><p>9 AM – 10 PM daily, or ask our AI chat.</p>"] },
+  contact:{ bn:["যোগাযোগ করুন",`<p>কল / WhatsApp: <a href="${STORE_INFO.whatsapp}" target="_blank" rel="noopener">${STORE_INFO.phoneDisplay}</a> (${STORE_INFO.phoneNote})<br>Email: ${STORE_INFO.email} (${STORE_INFO.emailNote})<br>ঠিকানা: ${STORE_INFO.addressBn}</p><p>${STORE_INFO.hoursBn}। ${STORE_INFO.socialNoteBn}। অথবা নিচের AI chat-এ প্রশ্ন করুন — সঙ্গে সঙ্গে উত্তর পাবেন।</p>`],
+            en:["Contact",`<p>Call / WhatsApp: <a href="${STORE_INFO.whatsapp}" target="_blank" rel="noopener">${STORE_INFO.phoneDisplay}</a> (${STORE_INFO.phoneNoteEn})<br>Email: ${STORE_INFO.email} (${STORE_INFO.emailNote})<br>Address: ${STORE_INFO.addressEn}</p><p>${STORE_INFO.hoursEn}. ${STORE_INFO.socialNoteEn}. Or ask our AI chat.</p>`] },
   terms:{ bn:["অর্ডারের নিয়ম ও শর্ত","<h2>অর্ডার</h2><p>Account ছাড়াই নাম, মোবাইল ও ঠিকানা দিয়ে অর্ডার করা যাবে। অর্ডারের পর ফোনে confirm করা হবে।</p><h2>Delivery</h2><p>ঢাকার ভিতরে ১–২ দিন (চার্জ ৳70), বাইরে ২–৪ দিন (চার্জ ৳120)। ২টা বা তার বেশি পণ্যে delivery ফ্রি।</p><h2>Payment</h2><p>ক্যাশ অন ডেলিভারি, বিকাশ, নগদ ও কার্ড। অগ্রিম payment বাধ্যতামূলক নয়।</p><h2>বাতিল ও টাকা ফেরত</h2><p>Delivery-র আগে কল করে order বাতিল করা যাবে, চার্জ নেই। ত্রুটি/ভুল পণ্যে ৭ দিনে exchange, stock না থাকলে টাকা ফেরত। অগ্রিম payment করা থাকলে একই মাধ্যমে ফেরত যাবে।</p>"],
           en:["Terms","<h2>Order</h2><p>Order without an account; we confirm by phone.</p><h2>Delivery</h2><p>Dhaka 1–2 days (৳70), outside 2–4 days (৳120). Free on 2+ items.</p><h2>Payment</h2><p>COD, bKash, Nagad and card. Advance payment is never compulsory.</p><h2>Cancel & Refund</h2><p>Cancel before delivery by phone at no charge. Defective/wrong items are exchanged within 7 days, or refunded if out of stock.</p>"] },
   privacy:{ bn:["গোপনীয়তা নীতি","<p>আপনার নাম, মোবাইল ও ঠিকানা শুধু অর্ডার পৌঁছে দেওয়ার কাজে ব্যবহার হয়। কারো কাছে বিক্রি বা শেয়ার করা হয় না।</p><p>Email দিলে শুধু অফারের খবর পাঠানো হবে; চাইলে যেকোনো সময় বন্ধ করতে পারবেন।</p><p>Demo website-এ সব তথ্য শুধু আপনার নিজের browser-এ থাকে, কোনো server-এ যায় না। আসল দোকানে তথ্য মুছতে চাইলে কল করলেই হবে।</p>"],
             en:["Privacy Policy","<p>Your name, mobile and address are used only to deliver your order. Never sold or shared.</p><p>Email is used only for offer news, and you can stop it any time.</p><p>In this demo, all data stays in your own browser. In the live store, call us to delete your data.</p>"] },
   journal1:{ bn:["শাড়ি পরার সহজ সাজ — উৎসবের জন্য","<p>জামদানি বা সিল্ক শাড়ির সঙ্গে সোনালি পাড়ের blouse আর হালকা গয়নাই যথেষ্ট। চুল খোঁপা করে ফুল দিলে সাজ সম্পূর্ণ। রং বাছুন অনুষ্ঠান বুঝে: দিনে হালকা, সন্ধ্যায় মেরুন বা গাঢ় সবুজ।</p><p>শাড়ি ১২ হাত হলে আঁচল সুন্দরভাবে ঝুলবে। প্রথমবার পরলে আয়নার সামনে কুঁচি ঠিক করে নিন, safety pin দিয়ে আঁচল কাঁধে আটকে নিলে সারাদিন নিশ্চিন্ত।</p><p>জুতার ক্ষেত্রে হালকা স্যান্ডেল বা নাগরা মানায়। ব্যাগ ছোট রাখুন, শাড়ির রঙের সঙ্গে মিলিয়ে।</p><p>যত্ন: সিল্ক শাড়ি ভাঁজ বদলে রাখুন, জামদানি ছায়ায় শুকান — রং আর বুনন অনেকদিন ভালো থাকবে।</p>"],
             en:["Easy Saree Styling for Festivals","<p>Pair a Jamdani or silk saree with a gold-border blouse and light jewellery. Light colours for daytime, maroon or deep green for evening.</p><p>A 12-haat saree drapes beautifully. If it is your first time, set the pleats in front of a mirror and pin the anchal at the shoulder.</p><p>Light sandals or nagra shoes work best, with a small bag matched to the saree colour.</p><p>Care: refold silk sarees regularly and dry Jamdani in shade to keep colour and weave fresh.</p>"] },
-  journal2:{ bn:["পাঞ্জাবির size ঠিকমতো বাছুন","<p>বুকের মাপ ৩৮ ইঞ্চি হলে M, ৪০–৪২ হলে L, ৪৪–৪৬ হলে XL সাধারণত মানায়। ঢিলা পছন্দ হলে এক size বড় নিন। কাঁধের সেলাই কাঁধের ধারে থাকলেই fit ঠিক।</p><p>মাপ নেওয়ার নিয়ম: বুকের সবচেয়ে চওড়া জায়গায় ফিতা ঘুরিয়ে মাপুন, টানটান করে নয়। পোশাকের মাপ শরীরের চেয়ে ২ ইঞ্চি বেশি থাকে, সেটাই আরাম।</p><p>লম্বা বাছুন উচ্চতা বুঝে — হাঁটুর একটু উপরে শেষ হলে চলাফেরায় সুবিধা। পাইজামার সঙ্গে পরলে একই রঙের বা হালকা রঙের পাইজামা মানায়।</p><p>Product page-এর Size Guide-এ উচ্চতা-ওজন দিলেও size বলে দেওয়া হয়। সন্দেহ হলে order-এর নোটে মাপ লিখে দিন, আমরা confirm করে পাঠাব।</p>"],
-            en:["Choose the Right Panjabi Size","<p>Chest 38 inch usually fits M, 40–42 L, 44–46 XL. Go one size up for a loose fit. The shoulder seam should sit at the edge of your shoulder.</p><p>Measure around the widest part of your chest, not pulled tight. Garment measurements run about 2 inches above body size — that is the comfort room.</p><p>Length ending just above the knee is easiest to move in. Pair with a matching or light-coloured pajama.</p><p>The Size Guide on the product page also suggests a size from height and weight.</p>"] },
+  journal2:{ bn:["পাঞ্জাবির size ঠিকমতো বাছুন",`<p>${JOURNAL_SIZE_TEXT.bn}</p><p>মাপ নেওয়ার নিয়ম: বুকের সবচেয়ে চওড়া জায়গায় ফিতা ঘুরিয়ে মাপুন, টানটান করে নয়। পোশাকের মাপ শরীরের চেয়ে ২ ইঞ্চি বেশি থাকে, সেটাই আরাম।</p><p>লম্বা বাছুন উচ্চতা বুঝে — হাঁটুর একটু উপরে শেষ হলে চলাফেরায় সুবিধা। পাইজামার সঙ্গে পরলে একই রঙের বা হালকা রঙের পাইজামা মানায়।</p><p>Product page-এর Size Guide-এ উচ্চতা-ওজন দিলেও size বলে দেওয়া হয়। সন্দেহ হলে order-এর নোটে মাপ লিখে দিন, আমরা confirm করে পাঠাব।</p>`],
+            en:["Choose the Right Panjabi Size",`<p>${JOURNAL_SIZE_TEXT.en}</p><p>Measure around the widest part of your chest, not pulled tight. Garment measurements run about 2 inches above body size — that is the comfort room.</p><p>Length ending just above the knee is easiest to move in. Pair with a matching or light-coloured pajama.</p><p>The Size Guide on the product page also suggests a size from height and weight.</p>`] },
   journal3:{ bn:["শীতের পোশাকের যত্ন","<p>হুডি ও সোয়েটার উল্টে ধুয়ে ছায়ায় শুকান, রং অনেকদিন থাকবে। জ্যাকেট ঝুলিয়ে রাখুন, ভাঁজ করে রাখলে দাগ পড়ে। মৌসুম শেষে পরিষ্কার করে ব্যাগে রাখলে পরের শীতে নতুনের মতো থাকবে।</p><p>ফ্লিস কাপড়ে গরম পানি দেবেন না, নরম ভাব নষ্ট হয়। সোয়েটার ঝুলিয়ে রাখলে কাঁধ বেঁকে যায় — ভাঁজ করে তাকে রাখাই ভালো।</p><p>বৃষ্টিতে ভিজলে আগে ছায়ায় শুকিয়ে তারপর রাখুন, ভেজা অবস্থায় ব্যাগে রাখলে গন্ধ হয়।</p><p>মৌসুমের শুরুতে রোদে দিয়ে নিলে ধুলো-গন্ধ দূর হয়, পরতে আরাম লাগে।</p>"],
             en:["Caring for Winter Clothes","<p>Wash hoodies and sweaters inside-out and dry in shade. Hang jackets instead of folding.</p><p>Avoid hot water on fleece — it ruins the softness. Fold sweaters on a shelf; hanging stretches the shoulders.</p><p>If rain soaks a piece, dry it in shade before storing, or it will smell.</p><p>Air winter clothes in the sun at the start of the season to freshen them up.</p>"] },
   return:{ bn:["Return / Exchange","<p>Delivery-র সামনে পণ্য দেখে নিতে পারবেন। ছেঁড়া/ত্রুটি বা ভুল পণ্য গেলে ৭ দিনের মধ্যে exchange করে দেওয়া হবে (অব্যবহৃত, প্যাকেটসহ)।</p><p>ব্যবহার করা বা ধোয়া পণ্য ফেরত নেওয়া হয় না। মন বদল বা রং পছন্দ না হলে exchange প্রযোজ্য নয়।</p>"],
@@ -1681,23 +1729,27 @@ function infoHTML(){
     ${isJournal ? `<p style="color:var(--muted)">${S.lang === "bn"
       ? "Nejjo Fashion টিম • ৩ মিনিটে পড়ুন • Demo লেখা (আসল তারিখ পরে বসবে)"
       : "Nejjo Fashion team • 3 min read • Demo article (real date coming later)"}</p>` : ""}</div>
-    <div class="info-body panel">${journalImg ? `<figure class="journal-hero"><img src="${journalImg}" alt="${esc(title)}"></figure>` : ""}${body}
-    ${isJournal ? `<h2 style="margin-top:22px">${S.lang === "bn" ? "আরো পড়ুন" : "Read more"}</h2>
+    <div class="info-body panel">${journalImg ? `<figure class="journal-hero"><img src="${journalImg}"${imgWH(journalImg)} alt="${esc(title)}"></figure>` : ""}${body}
+    ${isJournal ? `<h2 style="margin-top:20px">${S.lang === "bn" ? "আরো পড়ুন" : "Read more"}</h2>
       <p>${others.map(k => `<a class="tap44" href="#" onclick="goInfo('${k}');return false">${esc(INFO[k][S.lang][0])} →</a>`).join("<br>")}</p>` : ""}
-    <p style="margin-top:20px"><button class="btn" onclick="openShop('all')">${t("startShop")} →</button></p></div></div>`;
+    <p style="margin-top:20px"><button class="btn tap44" onclick="openShop('all')">${t("startShop")} →</button></p></div></div>`;
 }
 
 /* ---------- Admin panel ---------- */
 function adminHTML(){
-  const tabs = [["dash"," Dashboard"],["products"," Products"],["orders"," Orders"],
-                ["customers"," Customers"],["ai"," AI Automation"],["pay"," Payment Settings"]];
+  const tabLabel = { dash:S.lang === "bn" ? " ড্যাশবোর্ড" : " Dashboard",
+    products:S.lang === "bn" ? " পণ্য" : " Products", orders:S.lang === "bn" ? " অর্ডার" : " Orders",
+    customers:S.lang === "bn" ? " ক্রেতা" : " Customers",
+    ai:S.lang === "bn" ? " AI অটোমেশন" : " AI Automation",
+    pay:S.lang === "bn" ? " পেমেন্ট সেটিংস" : " Payment Settings" };
+  const tabs = ["dash","products","orders","customers","ai","pay"].map(k => [k, tabLabel[k]]);
   return `<div class="wrap"><div class="page-title"><h1> ${t("admin")} <span class="demo-badge">DEMO</span></h1>
     <p>${S.lang === "bn" ? "এখানে বদল করলে shop-এ সঙ্গে সঙ্গে দেখা যাবে। তথ্য এই browser-এ save থাকে।"
                          : "Changes appear in the shop instantly. Data is saved in this browser."}</p></div>
     ${roleSwitcher("admin")}
     <div class="admin-layout">
-      <aside class="admin-side">${tabs.map(([k, l]) =>
-        `<button class="${S.adminTab === k ? "active" : ""}" onclick="S.adminTab='${k}';render()">${l}</button>`).join("")}</aside>
+      <aside class="admin-side" role="region" aria-label="${S.lang === "bn" ? "অ্যাডমিন মেনু — পাশে স্ক্রল করুন" : "Admin menu — scroll sideways"}">${tabs.map(([k, l]) =>
+        `<button class="tap44 ${S.adminTab === k ? "active" : ""}" ${S.adminTab === k ? 'aria-current="page"' : ""} onclick="S.adminTab='${k}';render()">${l}</button>`).join("")}${scrollHint()}</aside>
       <div>${adminTabHTML()}</div>
     </div></div>`;
 }
@@ -1705,61 +1757,62 @@ function adminTabHTML(){
   const sales = S.orders.reduce((a, o) => a + o.total, 0);
   const customers = [...new Map(S.orders.map(o => [o.phone, o])).values()];
   if (S.adminTab === "dash"){
-    const bars = [["শনি",4200],["রবি",5800],["সোম",5000],["মঙ্গল",7200],["বুধ",6400],["বৃহ",8800],["শুক্র",9600]];
+    const dayNames = S.lang === "bn" ? ["শনি","রবি","সোম","মঙ্গল","বুধ","বৃহ","শুক্র"] : ["Sat","Sun","Mon","Tue","Wed","Thu","Fri"];
+    const bars = dayNames.map((d, i) => [d, [4200,5800,5000,7200,6400,8800,9600][i]]);
     return `<div class="stat-grid">
       <div class="stat-card"><small>${S.lang === "bn" ? "মোট বিক্রি (Demo orderসহ)" : "Total sales"}</small><b>${money(sales)}</b></div>
       <div class="stat-card"><small>${S.lang === "bn" ? "মোট order" : "Orders"}</small><b>${S.orders.length}</b></div>
       <div class="stat-card"><small>${S.lang === "bn" ? "মোট product" : "Products"}</small><b>${S.products.length}</b></div>
-      <div class="stat-card"><small>${S.lang === "bn" ? "Customer" : "Customers"}</small><b>${customers.length}</b></div></div>
+      <div class="stat-card"><small>${S.lang === "bn" ? "ক্রেতা" : "Customers"}</small><b>${customers.length}</b></div></div>
     <div class="panel"><h2>${S.lang === "bn" ? "সপ্তাহের বিক্রি (Demo chart)" : "Weekly sales (Demo chart)"}</h2>
       <div class="bars">${bars.map(([d,v]) => `<div class="bar-col"><small>${money(v)}</small><i style="height:${Math.round(v/100)}%"></i><span>${d}</span></div>`).join("")}</div>
-      <p style="color:var(--muted);font-size:13px;margin-top:9px">${S.lang === "bn"
+      <p style="color:var(--muted);font-size:13px;margin-top:8px">${S.lang === "bn"
         ? "আসল দোকানে এই chart আসল বিক্রির data থেকে তৈরি হবে।" : "Live store chart will use real sales data."}</p></div>
     <div class="panel" style="margin-top:16px"><h2>${S.lang === "bn" ? "সাম্প্রতিক order" : "Recent orders"}</h2>
       ${orderTable(S.orders.slice(0, 5))}</div>`;
   }
   if (S.adminTab === "products"){
-    return `<div class="panel"><h2> Products (${S.products.length})</h2>
-      <div class="table-scroll"><table><tr><th></th><th>${S.lang === "bn" ? "নাম" : "Name"}</th>
-        <th>${S.lang === "bn" ? "দাম ৳" : "Price"}</th><th>Stock</th><th></th></tr>
-      ${S.products.map(p => `<tr><td><img src="${p.img}" alt="${esc(p.bn)}"></td>
-        <td><b>${esc(p.bn)}</b><br><small style="color:var(--muted)">${esc(catName(p.cat))} • ${esc(p.code)}</small></td>
-        <td><input class="mini-input tap44" type="number" min="1" max="200000" step="1" value="${p.price}"
-          aria-label="${S.lang === "bn" ? "দাম" : "Price"}: ${esc(p.bn)}"
+    return `<div class="panel"><h2> ${S.lang === "bn" ? "পণ্য" : "Products"} (${S.products.length})</h2>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="${S.lang === "bn" ? "পণ্যের তালিকা — পাশে স্ক্রল করুন" : "Product list — scroll sideways"}"><table><tr><th></th><th>${S.lang === "bn" ? "নাম" : "Name"}</th>
+        <th>${S.lang === "bn" ? "দাম ৳" : "Price"}</th><th>${S.lang === "bn" ? "স্টক" : "Stock"}</th><th></th></tr>
+      ${S.products.map(p => `<tr><td><img src="${p.img}"${imgWH(p.img)} alt="${esc(pName(p))}"></td>
+        <td><b>${esc(pName(p))}</b><br><small style="color:var(--muted)">${esc(catName(p.cat))} • ${esc(p.code)}</small></td>
+        <td><input class="mini-input tap44" id="price-${p.id}" name="price-${p.id}" autocomplete="off" type="number" min="1" max="200000" step="1" value="${p.price}"
+          aria-label="${S.lang === "bn" ? "দাম" : "Price"}: ${esc(pName(p))}"
           onchange="adminEdit(${p.id},'price',this.value)"></td>
-        <td><input class="mini-input tap44" style="width:70px" type="number" min="0" max="9999" step="1" value="${p.stock}"
-          aria-label="Stock: ${esc(p.bn)}"
+        <td><input class="mini-input tap44" id="stock-${p.id}" name="stock-${p.id}" autocomplete="off" style="width:70px" type="number" min="0" max="9999" step="1" value="${p.stock}"
+          aria-label="${S.lang === "bn" ? "স্টক" : "Stock"}: ${esc(pName(p))}"
           onchange="adminEdit(${p.id},'stock',this.value)"></td>
-        <td><button class="remove-btn tap44" aria-label="${S.lang === "bn" ? "বাদ দিন" : "Delete"}: ${esc(p.bn)}" onclick="adminDelete(${p.id})"></button></td></tr>`).join("")}
-      </table></div></div>
+        <td><button class="remove-btn tap44" aria-label="${S.lang === "bn" ? "বাদ দিন" : "Delete"}: ${esc(pName(p))}" onclick="adminDelete(${p.id})"></button></td></tr>`).join("")}
+      </table>${scrollHint()}</div></div>
     <form class="panel form-grid" style="margin-top:16px" onsubmit="adminAdd(event)">
       <h2> ${S.lang === "bn" ? "নতুন product যোগ করুন" : "Add product"}</h2>
       <div class="field"><label for="addName">${S.lang === "bn" ? "নাম" : "Name"} *</label>
-        <input id="addName" name="name" required autocomplete="off"></div>
+        <input id="addName" name="name" required autocomplete="off" aria-label="${S.lang === "bn" ? "নতুন পণ্যের নাম" : "New product name"}" placeholder="${S.lang === "bn" ? "পণ্যের নাম লিখুন" : "Product name"}"></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
         <div class="field"><label for="addPrice">${S.lang === "bn" ? "দাম ৳" : "Price"} *</label>
-          <input id="addPrice" name="price" type="number" required min="1" max="200000" step="1"></div>
+          <input id="addPrice" name="price" type="number" required min="1" max="200000" step="1" autocomplete="off" aria-label="${S.lang === "bn" ? "নতুন পণ্যের দাম" : "New product price"}" placeholder="0"></div>
         <div class="field"><label for="addOld">${S.lang === "bn" ? "পুরনো দাম ৳ (ছাড় থাকলে)" : "Old price (if discounted)"}</label>
-          <input id="addOld" name="old" type="number" min="0" max="200000" step="1" placeholder="0"></div>
-        <div class="field"><label for="addStock">Stock *</label>
-          <input id="addStock" name="stock" type="number" required min="0" max="9999" step="1" value="0"></div>
-        <div class="field"><label for="addCat">Category</label><select id="addCat" name="cat">
-          ${CATEGORIES.map(c => `<option value="${c.id}">${esc(c.bn)}</option>`).join("")}</select></div>
-        <div class="field"><label for="addColor">${S.lang === "bn" ? "রং" : "Colour"}</label><select id="addColor" name="color">
+          <input id="addOld" name="old" type="number" min="0" max="200000" step="1" autocomplete="off" placeholder="0"></div>
+        <div class="field"><label for="addStock">${S.lang === "bn" ? "স্টক" : "Stock"} *</label>
+          <input id="addStock" name="stock" type="number" required min="0" max="9999" step="1" value="0" autocomplete="off"></div>
+        <div class="field"><label for="addCat">${S.lang === "bn" ? "ক্যাটাগরি" : "Category"}</label><select id="addCat" name="cat" autocomplete="off">
+          ${CATEGORIES.map(c => `<option value="${c.id}">${esc(c[S.lang])}</option>`).join("")}</select></div>
+        <div class="field"><label for="addColor">${S.lang === "bn" ? "রং" : "Colour"}</label><select id="addColor" name="color" autocomplete="off">
           ${[...new Set(S.products.flatMap(x => x.colors || []))].map(c =>
             `<option value="${esc(c)}">${esc(colorName(c))}</option>`).join("")}</select></div>
         <div class="field"><label for="addSizes">Size (${S.lang === "bn" ? "কমা দিয়ে" : "comma separated"})</label>
           <input id="addSizes" name="sizes" value="M,L,XL" autocomplete="off"></div>
-        <div class="field"><label for="addGender">${S.lang === "bn" ? "কার জন্য" : "For"}</label><select id="addGender" name="gender">
+        <div class="field"><label for="addGender">${S.lang === "bn" ? "কার জন্য" : "For"}</label><select id="addGender" name="gender" autocomplete="off">
           <option value="auto">${S.lang === "bn" ? "Category অনুযায়ী" : "By category"}</option>
           <option value="women">${S.lang === "bn" ? "মহিলাদের" : "Women"}</option>
           <option value="men">${S.lang === "bn" ? "পুরুষদের" : "Men"}</option></select></div>
-        <div class="field"><label for="addSeason">${S.lang === "bn" ? "ঋতু" : "Season"}</label><select id="addSeason" name="season">
+        <div class="field"><label for="addSeason">${S.lang === "bn" ? "ঋতু" : "Season"}</label><select id="addSeason" name="season" autocomplete="off">
           <option value="all">${S.lang === "bn" ? "সব ঋতু" : "All seasons"}</option>
           <option value="winter">${S.lang === "bn" ? "শীত" : "Winter"}</option>
           <option value="summer">${S.lang === "bn" ? "গরম" : "Summer"}</option></select></div>
       </div>
-      <button class="btn" type="submit">${S.lang === "bn" ? "যোগ করুন" : "Add"}</button>
+      <button class="btn tap44" type="submit">${S.lang === "bn" ? "যোগ করুন" : "Add"}</button>
       <p style="color:var(--muted);font-size:13px">${S.lang === "bn"
         ? "নতুন product-এ rating/review থাকবে না — আসল review এলে তখন দেখাবে। Demo-তে category-র ছবি বসবে; আসল দোকানে ছবি upload করা যাবে।"
         : "New products start with no rating/review — real reviews will show when they arrive. Demo uses the category image."}</p></form>`;
@@ -1768,84 +1821,84 @@ function adminTabHTML(){
     const list = S.orders.filter(o =>
       (S.orderFilter === "all" || o.status === Number(S.orderFilter)) &&
       (!S.orderSearch || (o.id + o.name + o.phone).toLowerCase().includes(S.orderSearch.toLowerCase())));
-    return `<div class="panel"><h2> Order Management (${list.length}/${S.orders.length})</h2>
-      <div class="toolbar" style="box-shadow:none;margin-bottom:14px">
+    return `<div class="panel"><h2> ${S.lang === "bn" ? "অর্ডার ব্যবস্থাপনা" : "Order Management"} (${list.length}/${S.orders.length})</h2>
+      <div class="toolbar" style="box-shadow:none;margin-bottom:12px">
         <div class="chips">${[["all", S.lang === "bn" ? "সব" : "All"], ...STATUS.map((s, i) => [String(i), s[S.lang]])]
-          .map(([k, l]) => `<button class="chip ${S.orderFilter === k ? "active" : ""}"
+          .map(([k, l]) => `<button class="chip tap44 ${S.orderFilter === k ? "active" : ""}" aria-pressed="${S.orderFilter === k}"
             onclick="S.orderFilter='${k}';render()">${l}</button>`).join("")}</div>
         <label class="sr-only" for="orderSearch" style="position:absolute;left:-9999px">${S.lang === "bn" ? "Order খুঁজুন" : "Search orders"}</label>
-        <input id="orderSearch" class="mini-input tap44" style="width:190px" placeholder="Order ID / মোবাইল খুঁজুন"
+        <input id="orderSearch" name="order-search" autocomplete="off" class="mini-input tap44" style="width:190px" placeholder="${S.lang === "bn" ? "অর্ডার নম্বর / মোবাইল খুঁজুন" : "Search order ID / mobile"}"
           value="${esc(S.orderSearch)}" oninput="S.orderSearch=this.value" onchange="render()">
       </div>${orderTable(list)}
-      <p style="color:var(--muted);font-size:13.5px;margin-top:11px">${S.lang === "bn"
+      <p style="color:var(--muted);font-size:14px;margin-top:12px">${S.lang === "bn"
         ? "Status বদলালে customer tracking page-এও বদলে যাবে। Test করুন: status বদলে Track page-এ DEMO-1001 খুঁজুন।"
         : "Status changes reflect on the tracking page."}</p></div>`;
   }
   if (S.adminTab === "customers")
-    return `<div class="panel"><h2> Customers (${customers.length})</h2>
-      <div class="table-scroll"><table><tr><th>${S.lang === "bn" ? "নাম" : "Name"}</th><th>Mobile</th>
-        <th>${S.lang === "bn" ? "ঠিকানা" : "Address"}</th><th>Orders</th></tr>
-      ${customers.map(c => `<tr><td><b>${esc(c.name)}</b></td><td>${esc(c.phone)}</td>
-        <td>${esc(c.address)}</td><td>${S.orders.filter(o => o.phone === c.phone).length}</td></tr>`).join("")}
-      </table></div></div>`;
+    return `<div class="panel"><h2> ${S.lang === "bn" ? "ক্রেতা" : "Customers"} (${customers.length})</h2>
+      <div class="table-scroll" tabindex="0" role="region" aria-label="${S.lang === "bn" ? "ক্রেতার তালিকা — পাশে স্ক্রল করুন" : "Customer list — scroll sideways"}"><table><tr><th>${S.lang === "bn" ? "নাম" : "Name"}</th><th>${S.lang === "bn" ? "মোবাইল" : "Mobile"}</th>
+        <th>${S.lang === "bn" ? "ঠিকানা" : "Address"}</th><th>${S.lang === "bn" ? "অর্ডার" : "Orders"}</th></tr>
+      ${customers.map(c => `<tr><td><b>${esc(demoName(c))}</b></td><td>${esc(c.phone)}</td>
+        <td>${esc(demoAddr(c))}</td><td>${S.orders.filter(o => o.phone === c.phone).length}</td></tr>`).join("")}
+      </table>${scrollHint()}</div></div>`;
   if (S.adminTab === "ai")
-    return `<div class="panel"><h2> AI Automation</h2>
+    return `<div class="panel"><h2> ${S.lang === "bn" ? "AI অটোমেশন" : "AI Automation"}</h2>
       <div class="demo-note">${S.lang === "bn"
         ? "Demo AI: website chat-এ নিয়ম-ভিত্তিক উত্তর দেয় (দাম product data থেকে আসল)। আসল WhatsApp/Messenger AI-এর জন্য client-এর API/channel লাগবে।"
         : "Demo AI: rule-based website chat. Real WhatsApp/Messenger AI needs client API/channel."}</div>
       <div class="setting-row"><div><b>${S.lang === "bn" ? "Auto reply চালু" : "Auto reply on"}</b>
         <small>${S.lang === "bn" ? "বন্ধ করলে chat-এ মানুষের সঙ্গে যোগাযোগের কথা বলবে" : "Off = chat asks to contact a human"}</small></div>
-        <label class="switch"><input type="checkbox" aria-label="${S.lang === "bn" ? "AI auto reply চালু/বন্ধ" : "Toggle AI auto reply"}" ${S.settings.aiOn ? "checked" : ""}
+        <label class="switch"><input type="checkbox" id="aiOnSwitch" name="ai-on" autocomplete="off" aria-label="${S.lang === "bn" ? "AI auto reply চালু/বন্ধ" : "Toggle AI auto reply"}" ${S.settings.aiOn ? "checked" : ""}
           onchange="S.settings.aiOn=this.checked;saveAll();toast('AI '+(this.checked?'ON':'OFF'))"><i></i></label></div>
       <form class="form-grid" style="margin-top:16px" onsubmit="saveGreeting(event)">
         <div class="field"><label for="aiGreeting">${S.lang === "bn" ? "Chat-এর প্রথম শুভেচ্ছা বার্তা" : "Chat greeting"}</label>
-          <textarea id="aiGreeting" name="greeting" rows="3" placeholder="${S.lang === "bn" ? "খালি রাখলে সাধারণ বার্তা যাবে" : "Leave empty for default"}">${esc(S.settings.aiGreeting)}</textarea></div>
-        <button class="btn" type="submit">${S.lang === "bn" ? "Save করুন" : "Save"}</button></form>
-      <p style="margin-top:15px"><button class="btn ghost" onclick="toggleChat(true)"> ${S.lang === "bn" ? "AI chat test করুন" : "Test AI chat"}</button></p></div>`;
+          <textarea id="aiGreeting" name="greeting" autocomplete="off" rows="3" placeholder="${S.lang === "bn" ? "খালি রাখলে সাধারণ বার্তা যাবে" : "Leave empty for default"}">${esc(S.settings.aiGreeting)}</textarea></div>
+        <button class="btn tap44" type="submit">${S.lang === "bn" ? "Save করুন" : "Save"}</button></form>
+      <p style="margin-top:16px"><button class="btn ghost tap44" onclick="toggleChat(true)"> ${S.lang === "bn" ? "AI chat test করুন" : "Test AI chat"}</button></p></div>`;
   // payment settings
-  return `<div class="panel"><h2> Payment Settings</h2>
+  return `<div class="panel"><h2> ${S.lang === "bn" ? "পেমেন্ট সেটিংস" : "Payment Settings"}</h2>
     <div class="demo-note">${S.lang === "bn"
       ? "Demo mode: আসল টাকা নেওয়া হয় না। আসল বিকাশ/নগদ/card চালু করতে client-এর merchant/gateway account লাগবে।"
       : "Demo mode: no real money. Live payment needs client merchant/gateway accounts."}</div>
     ${Object.keys(PAY).map(k => `<div class="setting-row">
       <div><b>${PAY[k].ic} ${PAY[k][S.lang]}</b><small>${PAY[k]["d_" + S.lang]}</small></div>
-      <label class="switch"><input type="checkbox" aria-label="${PAY[k][S.lang]} ON/OFF" ${S.settings.payments[k] ? "checked" : ""}
+      <label class="switch"><input type="checkbox" id="paySwitch-${k}" name="pay-${k}" autocomplete="off" aria-label="${PAY[k][S.lang]} ON/OFF" ${S.settings.payments[k] ? "checked" : ""}
         onchange="togglePayment('${k}',this)"><i></i></label></div>`).join("")}
     <form class="form-grid" style="margin-top:16px" onsubmit="saveDelivery(event)">
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
         <div class="field"><label for="delIn">${t("delivery")} — ${S.lang === "bn" ? "ঢাকায় ৳" : "Dhaka"}</label>
-          <input id="delIn" name="din" type="number" min="0" max="1000" step="1" required value="${S.settings.deliveryIn}"></div>
+          <input id="delIn" name="din" autocomplete="off" type="number" min="0" max="1000" step="1" required value="${S.settings.deliveryIn}"></div>
         <div class="field"><label for="delOut">${t("delivery")} — ${S.lang === "bn" ? "ঢাকার বাইরে ৳" : "Outside"}</label>
-          <input id="delOut" name="dout" type="number" min="0" max="1000" step="1" required value="${S.settings.deliveryOut}"></div></div>
+          <input id="delOut" name="dout" autocomplete="off" type="number" min="0" max="1000" step="1" required value="${S.settings.deliveryOut}"></div></div>
       <p style="color:var(--muted);font-size:13px">${S.lang === "bn" ? "Delivery charge ৳0–৳1,000-এর মধ্যে হতে হবে।" : "Delivery charge must be between ৳0 and ৳1,000."}</p>
-      <button class="btn" type="submit">${S.lang === "bn" ? "Save করুন" : "Save"}</button></form></div>`;
+      <button class="btn tap44" type="submit">${S.lang === "bn" ? "Save করুন" : "Save"}</button></form></div>`;
 }
 function orderTable(list){
   if (!list.length) return `<p style="color:var(--muted)">${S.lang === "bn" ? "কোনো order নেই" : "No orders"}</p>`;
-  return `<div class="table-scroll"><table><tr><th>Order</th><th>${S.lang === "bn" ? "ক্রেতা" : "Customer"}</th>
-    <th>${t("total")}</th><th>Payment</th><th>Status</th></tr>
+  return `<div class="table-scroll" tabindex="0" role="region" aria-label="${S.lang === "bn" ? "অর্ডারের তালিকা — পাশে স্ক্রল করুন" : "Order list — scroll sideways"}"><table><tr><th>${S.lang === "bn" ? "অর্ডার" : "Order"}</th><th>${S.lang === "bn" ? "ক্রেতা" : "Customer"}</th>
+    <th>${t("total")}</th><th>${S.lang === "bn" ? "পেমেন্ট" : "Payment"}</th><th>${S.lang === "bn" ? "অবস্থা" : "Status"}</th></tr>
     ${list.map(o => `<tr><td><b>${o.id}</b><br><small style="color:var(--muted)">${o.date}</small></td>
-      <td>${esc(o.name)}<br><small style="color:var(--muted)">${esc(o.phone)}</small></td>
+      <td>${esc(demoName(o))}<br><small style="color:var(--muted)">${esc(o.phone)}</small></td>
       <td><b>${money(o.total)}</b></td><td>${PAY[o.pay][S.lang]}</td>
-      <td><select class="tap44" aria-label="Status: ${o.id}" onchange="adminStatus('${o.id}',this.value)" style="border:1.5px solid var(--border);border-radius:9px;padding:7px">
+      <td><select class="tap44" id="status-${o.id}" name="status-${o.id}" autocomplete="off" aria-label="${S.lang === "bn" ? "অবস্থা" : "Status"}: ${o.id}" onchange="adminStatus('${o.id}',this.value)" style="border:1.5px solid var(--border);border-radius:9px;padding:8px">
         ${STATUS.map((s, i) => `<option value="${i}" ${o.status === i ? "selected" : ""}>${s[S.lang]}</option>`).join("")}
-      </select><br><button class="invoice-btn" onclick="showInvoice('${o.id}')"> Invoice</button></td></tr>`).join("")}</table></div>`;
+      </select><br><button class="invoice-btn tap44" onclick="showInvoice('${o.id}')"> ${S.lang === "bn" ? "ইনভয়েস" : "Invoice"}</button></td></tr>`).join("")}</table>${scrollHint()}</div>`;
 }
 
 function showInvoice(id){
   const o = S.orders.find(x => x.id === id); if (!o) return;
   $("#modalWrap").innerHTML = `<div class="modal receipt">
-    <div style="text-align:center"><img class="receipt-logo" src="assets/logo-full.png" alt="Nejjo Fashion logo">
+    <div style="text-align:center"><img class="receipt-logo" src="assets/logo-small.png" width="192" height="192" alt="Nejjo Fashion logo">
       <h2>Nejjo Fashion <span class="demo-badge">DEMO</span></h2>
-      <p class="muted">Invoice • ${o.id} • ${o.date}</p></div>
-    <p style="margin:12px 0"><b>${esc(o.name)}</b><br>${esc(o.phone)}<br><span class="muted">${esc(o.address)}</span></p>
+      <p class="muted">${S.lang === "bn" ? "ইনভয়েস" : "Invoice"} • ${o.id} • ${o.date}</p></div>
+    <p style="margin:12px 0"><b>${esc(demoName(o))}</b><br>${esc(o.phone)}<br><span class="muted">${esc(demoAddr(o))}</span></p>
     ${o.items.map(i => { const p = findP(i.id); return `<div class="sum-row"><span>${p ? esc(pName(p)) : "Product"} × ${i.qty}</span><b>${money(i.price * i.qty)}</b></div>`; }).join("")}
-    ${o.discount ? `<div class="sum-row"><span>Discount</span><b>− ${money(o.discount)}</b></div>` : ""}
-    <div class="sum-row"><span>Delivery</span><b>${o.delivery ? money(o.delivery) : t("free")}</b></div>
+    ${o.discount ? `<div class="sum-row"><span>${S.lang === "bn" ? "ছাড়" : "Discount"}</span><b>− ${money(o.discount)}</b></div>` : ""}
+    <div class="sum-row"><span>${t("delivery")}</span><b>${o.delivery ? money(o.delivery) : t("free")}</b></div>
     <div class="sum-row total"><span>${t("total")}</span><span>${money(o.total)}</span></div>
-    <p style="margin-top:9px">${PAY[o.pay][S.lang]} • ${statusLabel(o)}</p>
-    <button class="btn block" style="margin-top:16px" onclick="window.print()"> Print Invoice</button>
-    <button class="btn ghost block" style="margin-top:9px" onclick="closeModal()">${S.lang === "bn" ? "বন্ধ করুন" : "Close"}</button>
+    <p style="margin-top:8px">${PAY[o.pay][S.lang]} • ${statusLabel(o)}</p>
+    <button class="btn block tap44" style="margin-top:16px" onclick="window.print()"> ${S.lang === "bn" ? "ইনভয়েস ছাপুন" : "Print Invoice"}</button>
+    <button class="btn ghost block tap44" style="margin-top:8px" onclick="closeModal()">${S.lang === "bn" ? "বন্ধ করুন" : "Close"}</button>
   </div>`;
   showModal();
 }
@@ -1861,7 +1914,7 @@ function adminEdit(id, key, val){
                : `Price not changed — enter a valid price (৳1–৳200,000). Previous price ${money(p.price)} kept.`);
       render(); return;
     }
-    p.price = n;
+    p.price = n; p._edited = true;
     if (p.old && p.old <= p.price) p.old = 0; // ভুল ছাড় দেখাবে না
   } else if (key === "stock"){
     if (!raw || !Number.isFinite(n) || !Number.isInteger(n) || n < 0 || n > 9999){
@@ -1869,7 +1922,7 @@ function adminEdit(id, key, val){
                : `Stock not changed — enter a whole number 0–9,999. Previous stock ${p.stock} kept.`);
       render(); return;
     }
-    p.stock = n;
+    p.stock = n; p._edited = true;
   } else return;
   saveAll();
   toast(bn ? "Save হয়েছে — Shop-এ দেখা যাবে" : "Saved — visible in the shop");
@@ -1903,7 +1956,7 @@ function adminAdd(e){
   const gender = f.gender?.value && f.gender.value !== "auto" ? f.gender.value
     : (typeof WOMEN_CATS !== "undefined" && WOMEN_CATS.includes(f.cat.value) ? "women"
       : typeof MEN_CATS !== "undefined" && MEN_CATS.includes(f.cat.value) ? "men" : "women");
-  S.products.unshift({ id, code:"NF-" + (maxCode + 1), cat:f.cat.value, bn:name, en:name,
+  S.products.unshift({ id, code:"NF-" + (maxCode + 1), cat:f.cat.value, type:f.cat.value, cats:[f.cat.value], bn:name, en:name,
     price, old, rating:0, reviews:0, stock, sold:0, isNew:true, img, gallery:[img],
     colors:[f.color?.value || "সাধারণ"], sizes: sizes.length ? sizes : ["M","L","XL"],
     gender, season: f.season?.value || "all", kw:name });
@@ -1947,10 +2000,11 @@ function saveDelivery(e){
 /* ---------- Dashboard গুলো: Host / Delivery Man / Cashier (Demo) ---------- */
 function roleSwitcher(active){
   const bn = S.lang === "bn";
-  const roles = [["host"," Host"],["admin"," Admin"],["delivery"," Delivery Man"],["cashier"," Cashier / POS"]];
-  return `<div class="role-switcher">
-    <span class="role-logo"><img src="assets/logo-full.png" alt="Nejjo Fashion logo"></span>
-    ${roles.map(([k, l]) => `<button class="${active === k ? "active" : ""}" onclick="go('${k}')">${l}</button>`).join("")}
+  const roles = bn ? [["host"," হোস্ট"],["admin"," অ্যাডমিন"],["delivery"," ডেলিভারি ম্যান"],["cashier"," ক্যাশিয়ার / POS"]]
+    : [["host"," Host"],["admin"," Admin"],["delivery"," Delivery Man"],["cashier"," Cashier / POS"]];
+  return `<div class="role-switcher" role="region" aria-label="${bn ? "প্যানেল বাছুন — পাশে স্ক্রল করুন" : "Choose panel — scroll sideways"}">
+    <span class="role-logo"><img src="assets/logo-small.png" width="192" height="192" alt="Nejjo Fashion logo"></span>
+    ${roles.map(([k, l]) => `<button class="tap44 ${active === k ? "active" : ""}" ${active === k ? 'aria-current="page"' : ""} onclick="go('${k}')">${l}</button>`).join("")}${scrollHint()}
     <span class="demo-badge">DEMO PANEL</span>
     <small>${bn ? "আসল site-এ প্রতিটা panel-এ আলাদা login লাগবে" : "Live site needs separate logins"}</small>
   </div>`;
@@ -1966,8 +2020,8 @@ function dashStats(){
 }
 function hostHTML(){
   const bn = S.lang === "bn", d = dashStats();
-  const byCat = CATEGORIES.map(c => ({ c, n: S.products.filter(p => p.cat === c.id).length,
-    sold: S.products.filter(p => p.cat === c.id).reduce((x, p) => x + p.sold, 0) }))
+  const byCat = CATEGORIES.map(c => ({ c, n: S.products.filter(p => productInCat(p, c.id)).length,
+    sold: S.products.filter(p => productInCat(p, c.id)).reduce((x, p) => x + p.sold, 0) }))
     .sort((x, y) => y.sold - x.sold);
   const maxSold = Math.max(1, ...byCat.map(x => x.sold));
   const payCount = k => S.orders.filter(o => o.pay === k).length;
@@ -1976,30 +2030,30 @@ function hostHTML(){
       <p>${bn ? "পুরো ব্যবসার এক নজরে ছবি। সব panel-এর data এখানে একসঙ্গে মেলে।" : "Whole business at a glance."}</p></div>
     ${roleSwitcher("host")}
     <div class="stat-grid">
-      <div class="stat-card premium"><small>${bn ? "মোট বিক্রি" : "Total sales"}</small><b>${money(d.sales)}</b><span>${S.orders.length} order</span></div>
+      <div class="stat-card premium"><small>${bn ? "মোট বিক্রি" : "Total sales"}</small><b>${money(d.sales)}</b><span>${S.orders.length} ${bn ? "অর্ডার" : "orders"}</span></div>
       <div class="stat-card"><small>${bn ? "Delivery সম্পন্ন" : "Delivered"}</small><b>${d.delivered.length}</b><span>${money(d.delivered.reduce((x, o) => x + o.total, 0))}</span></div>
       <div class="stat-card"><small>${bn ? "বাকি order" : "Pending"}</small><b>${d.pending.length}</b><span>COD ${bn ? "পাওনা" : "due"} ${money(d.codDue)}</span></div>
-      <div class="stat-card"><small>${bn ? "Customer" : "Customers"}</small><b>${d.customers.length}</b><span>${S.products.length} product</span></div>
+      <div class="stat-card"><small>${bn ? "ক্রেতা" : "Customers"}</small><b>${d.customers.length}</b><span>${S.products.length} ${bn ? "পণ্য" : "products"}</span></div>
     </div>
     <div class="dash-grid">
       <div class="panel"><h2>${bn ? "কোন category বেশি চলছে (Demo বিক্রি)" : "Top categories"}</h2>
         ${byCat.slice(0, 6).map(x => `<div class="hbar-row"><span>${esc(x.c[S.lang])}</span>
           <div class="hbar"><i style="width:${Math.round(x.sold / maxSold * 100)}%"></i></div><b>${x.sold.toLocaleString("en-IN")}</b></div>`).join("")}
-        <h3 style="margin:18px 0 8px">${bn ? "Payment অনুযায়ী order" : "Orders by payment"}</h3>
+        <h3 style="margin:16px 0 8px">${bn ? "Payment অনুযায়ী order" : "Orders by payment"}</h3>
         ${Object.keys(PAY).map(k => `<div class="sum-row"><span>${PAY[k][S.lang]}</span><b>${payCount(k)}</b></div>`).join("")}
       </div>
       <div class="panel"><h2>${bn ? "Panel গুলো" : "Panels"}</h2>
         <div class="panel-cards">
-          <button onclick="S.adminTab='dash';go('admin')"><b>Admin</b><small>${bn ? "Product, দাম, AI, payment setting" : "Products, prices, settings"}</small></button>
-          <button onclick="S.adminTab='orders';go('admin')"><b>Order Management</b><small>${d.pending.length} ${bn ? "টা বাকি order" : "pending"}</small></button>
-          <button onclick="go('delivery')"><b>Delivery Man</b><small>${bn ? "আজকের delivery তালিকা ও আয়" : "Today's deliveries"}</small></button>
-          <button onclick="go('cashier')"><b>Cashier / POS</b><small>${bn ? "দোকানে বসে বিক্রি ও bill" : "In-store billing"}</small></button>
+          <button class="tap44" onclick="S.adminTab='dash';go('admin')"><b>${bn ? "অ্যাডমিন" : "Admin"}</b><small>${bn ? "পণ্য, দাম, AI, পেমেন্ট সেটিং" : "Products, prices, settings"}</small></button>
+          <button class="tap44" onclick="S.adminTab='orders';go('admin')"><b>${bn ? "অর্ডার ব্যবস্থাপনা" : "Order Management"}</b><small>${d.pending.length} ${bn ? "টা বাকি অর্ডার" : "pending"}</small></button>
+          <button class="tap44" onclick="go('delivery')"><b>${bn ? "ডেলিভারি ম্যান" : "Delivery Man"}</b><small>${bn ? "আজকের delivery তালিকা ও আয়" : "Today's deliveries"}</small></button>
+          <button class="tap44" onclick="go('cashier')"><b>${bn ? "ক্যাশিয়ার / POS" : "Cashier / POS"}</b><small>${bn ? "দোকানে বসে বিক্রি ও বিল" : "In-store billing"}</small></button>
         </div>
-        ${d.lowStock.length ? `<div class="demo-note" style="margin-top:14px"> ${bn ? "Stock কম" : "Low stock"}:
-          ${d.lowStock.slice(0, 4).map(p => `${esc(p.bn)} (${p.stock})`).join(", ")}</div>` : ""}
+        ${d.lowStock.length ? `<div class="demo-note" style="margin-top:12px"> ${bn ? "স্টক কম" : "Low stock"}:
+          ${d.lowStock.slice(0, 4).map(p => `${esc(pName(p))} (${p.stock})`).join(", ")}</div>` : ""}
       </div>
     </div>
-    <div class="panel" style="margin-top:18px"><h2>${bn ? "সাম্প্রতিক order" : "Recent orders"}</h2>${orderTable(S.orders.slice(0, 6))}</div>
+    <div class="panel" style="margin-top:16px"><h2>${bn ? "সাম্প্রতিক order" : "Recent orders"}</h2>${orderTable(S.orders.slice(0, 6))}</div>
   </div>`;
 }
 function deliveryHTML(){
@@ -2011,17 +2065,17 @@ function deliveryHTML(){
   const earning = done.length * 60;
   const card = o => `<div class="delivery-card reveal">
     <div class="delivery-head"><b>${o.id}</b><span class="pill ${o.status === 3 ? "done" : "warn"}">${statusLabel(o)}</span></div>
-    <p><b>${esc(o.name)}</b> • <a href="tel:${esc(o.phone)}"> ${esc(o.phone)}</a></p>
-    <p class="muted"> ${esc(o.address)}${o.slot ? ` •  ${esc(slotLabel(o.slot))}` : ""}</p>
+    <p><b>${esc(demoName(o))}</b> • <a class="tap44" href="tel:${esc(o.phone)}"> ${esc(o.phone)}</a></p>
+    <p class="muted"> ${esc(demoAddr(o))}${o.slot ? ` •  ${esc(slotLabel(o.slot))}` : ""}</p>
     <p class="muted">${o.items.map(i => { const p = findP(i.id); return p ? esc(pName(p)) + " × " + i.qty : ""; }).join(", ")}</p>
     <div class="delivery-foot">
       <span>${PAY[o.pay][S.lang]}: <b>${money(o.total)}</b>${o.pay === "cod" && o.status < 3 ? ` <small>(${bn ? "টাকা নিতে হবে" : "collect cash"})</small>` : ""}</span>
-      ${o.status === 1 ? `<button class="btn" onclick="adminStatus('${o.id}',2)"> ${bn ? "পণ্য তুলেছি" : "Picked up"}</button>` : ""}
-      ${o.status === 2 ? `<button class="btn order shine" onclick="adminStatus('${o.id}',3)"> ${bn ? "Delivery সম্পন্ন" : "Delivered"}</button>` : ""}
+      ${o.status === 1 ? `<button class="btn tap44" onclick="adminStatus('${o.id}',2)"> ${bn ? "পণ্য তুলেছি" : "Picked up"}</button>` : ""}
+      ${o.status === 2 ? `<button class="btn order shine tap44" onclick="adminStatus('${o.id}',3)"> ${bn ? "Delivery সম্পন্ন" : "Delivered"}</button>` : ""}
       ${o.status === 3 ? `<span class="free"> ${bn ? "শেষ" : "Done"}</span>` : ""}
     </div></div>`;
   return `<div class="wrap dash-page">
-    <div class="page-title"><h1> ${bn ? "Delivery Man Dashboard" : "Delivery Dashboard"} <span class="demo-badge">DEMO</span></h1>
+    <div class="page-title"><h1> ${bn ? "ডেলিভারি ম্যান ড্যাশবোর্ড" : "Delivery Dashboard"} <span class="demo-badge">DEMO</span></h1>
       <p>${bn ? "আজকের delivery তালিকা, ঠিকানা, COD টাকা আর দিনের আয় — এক জায়গায়।" : "Today's deliveries, COD cash and earnings."}</p></div>
     ${roleSwitcher("delivery")}
     <div class="stat-grid">
@@ -2048,7 +2102,7 @@ function posTotals(){
 function posFiltered(){
   const q = (S.posQuery || "").trim().toLowerCase();
   return S.products.filter(p => {
-    if (S.posCat !== "all" && p.cat !== S.posCat) return false;
+    if (S.posCat !== "all" && !productInCat(p, S.posCat)) return false;
     if (!q) return true;
     const cat = CATEGORIES.find(c => c.id === p.cat);
     const hay = (p.bn + " " + p.en + " " + p.code + " " + (p.kw || "") + " "
@@ -2063,9 +2117,9 @@ function posGridHTML(){
     : "No product found. Try another name or code (e.g. NF-1025)."}</p>`;
   return list.map(p => `
           <button class="pos-item tap44" ${p.stock ? "" : "disabled"} onclick="posAdd(${p.id})"
-            aria-label="${esc(pName(p))} — ${money(p.price)}, Stock ${p.stock}">
-            <img src="${p.img}" alt="${esc(pName(p))}"><b>${esc(pName(p))}</b>
-            <span>${money(p.price)} • Stock ${p.stock}</span>
+            aria-label="${esc(pName(p))} — ${money(p.price)}, ${bn ? "স্টক" : "Stock"} ${p.stock}">
+            <img src="${p.img}"${imgWH(p.img)} alt="${esc(pName(p))}"><b>${esc(pName(p))}</b>
+            <span>${money(p.price)} • ${bn ? "স্টক" : "Stock"} ${p.stock}</span>
             <small class="pos-code">${esc(p.code)} • ${esc(catName(p.cat))}</small></button>`).join("");
 }
 function posSearch(v){
@@ -2081,50 +2135,50 @@ function cashierHTML(){
   const cash = Number(S.posCash) || 0;
   const todaySales = S.orders.filter(o => o.pos).reduce((v, o) => v + o.total, 0);
   return `<div class="wrap dash-page">
-    <div class="page-title"><h1> ${bn ? "Cashier Dashboard / POS" : "Cashier / POS"} <span class="demo-badge">DEMO</span></h1>
+    <div class="page-title"><h1> ${bn ? "ক্যাশিয়ার ড্যাশবোর্ড / POS" : "Cashier / POS"} <span class="demo-badge">DEMO</span></h1>
       <p>${bn ? "দোকানে বসে বিক্রি: product বাছুন, bill করুন, payment নিন (Demo)।" : "In-store billing (Demo)."}</p></div>
     ${roleSwitcher("cashier")}
     <div class="stat-grid">
-      <div class="stat-card premium"><small>${bn ? "আজকের POS বিক্রি" : "POS sales"}</small><b>${money(todaySales)}</b><span>${S.orders.filter(o => o.pos).length} bill</span></div>
+      <div class="stat-card premium"><small>${bn ? "আজকের POS বিক্রি" : "POS sales"}</small><b>${money(todaySales)}</b><span>${S.orders.filter(o => o.pos).length} ${bn ? "বিল" : "bills"}</span></div>
       <div class="stat-card"><small>${bn ? "চলতি bill" : "Current bill"}</small><b>${money(x.sub)}</b><span>${x.qty} ${bn ? "টা পণ্য" : "items"}</span></div>
-      <div class="stat-card"><small>${bn ? "মোট order" : "Orders"}</small><b>${S.orders.length}</b><span>Online + POS</span></div>
-      <div class="stat-card"><small>${bn ? "Shift" : "Shift"}</small><b>${bn ? "সকাল" : "Morning"}</b><span>Demo cashier</span></div>
+      <div class="stat-card"><small>${bn ? "মোট অর্ডার" : "Orders"}</small><b>${S.orders.length}</b><span>${bn ? "অনলাইন + POS" : "Online + POS"}</span></div>
+      <div class="stat-card"><small>${bn ? "শিফট" : "Shift"}</small><b>${bn ? "সকাল" : "Morning"}</b><span>${bn ? "Demo ক্যাশিয়ার" : "Demo cashier"}</span></div>
     </div>
     <div class="pos-layout">
-      <div class="panel"><h2>${bn ? "Product বাছুন" : "Choose products"}
+      <div class="panel"><h2>${bn ? "পণ্য বাছুন" : "Choose products"}
           <small class="muted">(<span id="posCount">${posFiltered().length}</span>/${S.products.length} ${bn ? "টা পণ্য" : "products"})</small></h2>
-        <div class="field pos-search"><input type="search" value="${esc(S.posQuery)}"
+        <div class="field pos-search"><label class="sr-only" for="posSearch" style="position:absolute;left:-9999px">${bn ? "POS পণ্য খুঁজুন" : "Search POS products"}</label><input id="posSearch" name="pos-search" autocomplete="off" type="search" value="${esc(S.posQuery)}"
           placeholder="${bn ? "নাম বা code লিখুন — যেমন গেঞ্জি, পাঞ্জাবি, NF-1027" : "Search name or code — e.g. hoodie, NF-1027"}"
           oninput="posSearch(this.value)" aria-label="${bn ? "POS product খুঁজুন" : "Search POS products"}"></div>
-        <div class="chips pos-cats">
-          <button class="chip ${S.posCat === "all" ? "active" : ""}" onclick="posSetCat('all')">${bn ? "সব" : "All"} (${S.products.length})</button>
-          ${CATEGORIES.filter(c => S.products.some(p => p.cat === c.id)).map(c =>
-            `<button class="chip ${S.posCat === c.id ? "active" : ""}" onclick="posSetCat('${c.id}')">${esc(c[S.lang])} (${S.products.filter(p => p.cat === c.id).length})</button>`).join("")}
+        <div class="chips pos-cats" role="group" aria-label="${bn ? "ক্যাটাগরি বাছুন" : "Choose category"}">
+          <button class="chip tap44 ${S.posCat === "all" ? "active" : ""}" aria-pressed="${S.posCat === "all"}" onclick="posSetCat('all')">${bn ? "সব" : "All"} (${S.products.length})</button>
+          ${CATEGORIES.filter(c => S.products.some(p => productInCat(p, c.id))).map(c =>
+            `<button class="chip tap44 ${S.posCat === c.id ? "active" : ""}" aria-pressed="${S.posCat === c.id}" onclick="posSetCat('${c.id}')">${esc(c[S.lang])} (${S.products.filter(p => productInCat(p, c.id)).length})</button>`).join("")}
         </div>
         <div class="pos-grid" id="posGrid">${posGridHTML()}
         </div></div>
-      <aside class="panel pos-bill"><h2> ${bn ? "Bill" : "Bill"}</h2>
+      <aside class="panel pos-bill"><h2> ${bn ? "বিল" : "Bill"}</h2>
         ${S.pos.length ? S.pos.map((i, idx) => { const p = findP(i.id); return p ? `
           <div class="sum-row"><span>${esc(pName(p))}<br><small class="muted">${money(p.price)} × ${i.qty}</small></span>
             <span class="pos-qty"><button class="tap44" aria-label="${bn ? "পরিমাণ কমান" : "Decrease quantity"}: ${esc(pName(p))}" onclick="posQty(${idx},-1)">−</button><b aria-live="polite">${i.qty}</b>
             <button class="tap44" aria-label="${bn ? "পরিমাণ বাড়ান" : "Increase quantity"}: ${esc(pName(p))}" onclick="posQty(${idx},1)">+</button></span><b>${money(p.price * i.qty)}</b></div>` : ""; }).join("")
           : `<p class="muted">${bn ? "বাম থেকে product চাপ দিন, bill এখানে তৈরি হবে।" : "Tap products to build the bill."}</p>`}
         <div class="sum-row total"><span>${t("total")}</span><span>${money(x.sub)}</span></div>
-        <div class="opt-label">${bn ? "Payment" : "Payment"}</div>
-        <div class="chips">${[["cash"," Cash"],["bkash"," বিকাশ"],["nagad"," নগদ"],["card"," Card"]]
-          .map(([k, l]) => `<button class="chip ${S.posPay === k ? "active" : ""}" onclick="S.posPay='${k}';render()">${l}</button>`).join("")}</div>
-        ${S.posPay === "cash" ? `<div class="field" style="margin-top:13px"><label for="posCashInput">${bn ? "ক্রেতা দিলেন ৳" : "Cash received"}</label>
-          <input id="posCashInput" type="number" min="0" step="1" value="${esc(S.posCash)}" oninput="S.posCash=this.value;saveAll()"
+        <div class="opt-label">${bn ? "পেমেন্ট" : "Payment"}</div>
+        <div class="chips" role="group" aria-label="${bn ? "পেমেন্ট বাছুন" : "Choose payment"}">${[["cash", bn ? " নগদ টাকা" : " Cash"],["bkash", bn ? " বিকাশ" : " bKash"],["nagad", bn ? " নগদ" : " Nagad"],["card", bn ? " কার্ড" : " Card"]]
+          .map(([k, l]) => `<button class="chip tap44 ${S.posPay === k ? "active" : ""}" aria-pressed="${S.posPay === k}" onclick="S.posPay='${k}';render()">${l}</button>`).join("")}</div>
+        ${S.posPay === "cash" ? `<div class="field" style="margin-top:12px"><label for="posCashInput">${bn ? "ক্রেতা দিলেন ৳" : "Cash received"}</label>
+          <input id="posCashInput" name="pos-cash" autocomplete="off" type="number" min="0" step="1" value="${esc(S.posCash)}" oninput="S.posCash=this.value;saveAll()"
             onchange="render()" placeholder="${x.sub}" aria-describedby="posCashNote">
-          <p id="posCashNote" aria-live="polite" style="margin-top:7px">${x.sub && S.posCash !== ""
+          <p id="posCashNote" aria-live="polite" style="margin-top:8px">${x.sub && S.posCash !== ""
             ? (cash >= x.sub
               ? `<span class="free">${bn ? "ফেরত দিতে হবে" : "Change"}: ${money(cash - x.sub)}</span>`
               : `<span style="color:#B3261E;font-weight:700">${bn ? `আরো ${money(x.sub - cash)} লাগবে — কম টাকায় বিক্রি হবে না` : `${money(x.sub - cash)} more needed — sale will not complete short`}</span>`)
             : ""}</p></div>` : ""}
-        <button class="btn block shine" style="margin-top:16px;padding:14px" ${S.pos.length ? "" : "disabled"}
+        <button class="btn block shine tap44" style="margin-top:16px;padding:12px" ${S.pos.length ? "" : "disabled"}
           onclick="posComplete()"> ${bn ? "বিক্রি সম্পন্ন করুন" : "Complete Sale"} — ${money(x.sub)}</button>
-        <button class="btn ghost block" style="margin-top:9px" onclick="S.pos=[];S.posCash='';saveAll();render()">${bn ? "Bill মুছুন" : "Clear bill"}</button>
-        <p class="muted" style="font-size:13px;margin-top:11px">${bn
+        <button class="btn ghost block tap44" style="margin-top:8px" onclick="S.pos=[];S.posCash='';saveAll();render()">${bn ? "বিল মুছুন" : "Clear bill"}</button>
+        <p class="muted" style="font-size:13px;margin-top:12px">${bn
           ? "Demo: আসল টাকা/printer নেই। বিক্রি হলে stock কমবে, order Host/Admin-এ দেখা যাবে।"
           : "Demo: no real money/printer. Sale updates stock and dashboards."}</p>
       </aside>
@@ -2166,19 +2220,19 @@ function posComplete(){
     items:S.pos.map(i => ({ id:i.id, qty:i.qty, price:findP(i.id)?.price || 0 })),
     subtotal:x.sub, discount:0, delivery:0, total:x.sub, pay:payMap[S.posPay] || "cod",
     status:3, pos:true, date:new Date().toLocaleDateString("en-GB") };
-  o.items.forEach(i => { const p = findP(i.id); if (p) p.stock = Math.max(0, p.stock - i.qty); });
+  o.items.forEach(i => { const p = findP(i.id); if (p){ p.stock = Math.max(0, p.stock - i.qty); p._edited = true; } });
   S.orders.unshift(o); S.pos = []; S.posCash = ""; saveAll();
   $("#modalWrap").innerHTML = `<div class="modal receipt">
-    <div style="text-align:center"><img class="receipt-logo" src="assets/logo-full.png" alt="Nejjo Fashion logo">
+    <div style="text-align:center"><img class="receipt-logo" src="assets/logo-small.png" width="192" height="192" alt="Nejjo Fashion logo">
       <h2>Nejjo Fashion <span class="demo-badge">DEMO</span></h2>
-      <p class="muted">Receipt • ${o.id} • ${o.date}</p></div>
+      <p class="muted">${S.lang === "bn" ? "রসিদ" : "Receipt"} • ${o.id} • ${o.date}</p></div>
     ${o.items.map(i => { const p = findP(i.id); return `<div class="sum-row"><span>${p ? esc(pName(p)) : ""} × ${i.qty}</span><b>${money(i.price * i.qty)}</b></div>`; }).join("")}
     <div class="sum-row total"><span>${t("total")}</span><span>${money(o.total)}</span></div>
     ${o.cashGiven !== null && o.cashGiven !== undefined ? `<div class="sum-row"><span>${S.lang === "bn" ? "ক্রেতা দিলেন" : "Cash given"}</span><b>${money(o.cashGiven)}</b></div>
     <div class="sum-row"><span>${S.lang === "bn" ? "ফেরত" : "Change"}</span><b>${money(o.change || 0)}</b></div>` : ""}
-    <p style="text-align:center;margin-top:10px">${o.pay === "cod" ? "Cash" : PAY[o.pay][S.lang]} • ${S.lang === "bn" ? "ধন্যবাদ! আবার আসবেন।" : "Thank you!"}</p>
-    <button class="btn block" style="margin-top:16px" onclick="window.print()"> Print</button>
-    <button class="btn ghost block" style="margin-top:9px" onclick="closeModal();render()">${S.lang === "bn" ? "বন্ধ করুন" : "Close"}</button>
+    <p style="text-align:center;margin-top:8px">${o.pay === "cod" ? (S.lang === "bn" ? "নগদ টাকা" : "Cash") : PAY[o.pay][S.lang]} • ${S.lang === "bn" ? "ধন্যবাদ! আবার আসবেন।" : "Thank you!"}</p>
+    <button class="btn block tap44" style="margin-top:16px" onclick="window.print()"> ${S.lang === "bn" ? "ছাপুন" : "Print"}</button>
+    <button class="btn ghost block tap44" style="margin-top:8px" onclick="closeModal();render()">${S.lang === "bn" ? "বন্ধ করুন" : "Close"}</button>
   </div>`;
   showModal(); renderChrome();
 }
@@ -2195,6 +2249,8 @@ function toggleChat(open){
   box.setAttribute("aria-label", S.lang === "bn" ? "AI সহকারী" : "AI assistant");
   box.setAttribute("aria-hidden", String(!show));
   if (fab){ fab.setAttribute("aria-expanded", String(show)); fab.setAttribute("aria-controls", "chatBox"); }
+  const bottomChat = $("#bottomChatBtn");
+  if (bottomChat){ bottomChat.setAttribute("aria-expanded", String(show)); bottomChat.setAttribute("aria-controls", "chatBox"); }
   if (show && !chatStarted) startChat();
   if (show) setTimeout(() => { const i = $("#chatText"); if (i) i.focus(); }, 60);
   else if (chatReturnFocus && document.contains(chatReturnFocus) && box.contains(document.activeElement))
@@ -2203,25 +2259,26 @@ function toggleChat(open){
 function startChat(){
   chatStarted = true;
   $("#chatBox").innerHTML = `
-    <div class="chat-head"><span class="ava"><img src="assets/logo-full.png" alt="Nejjo Fashion AI"></span>
+    <div class="chat-head"><span class="ava"><img src="assets/logo-small.png" width="192" height="192" alt="Nejjo Fashion AI"></span>
       <div><b>${S.lang === "bn" ? "AI সহকারী" : "AI Assistant"} <span class="demo-badge">DEMO AI</span></b>
       <small>${S.lang === "bn" ? "সাধারণত সঙ্গে সঙ্গে উত্তর দেয়" : "Usually replies instantly"}</small></div>
       <button class="x-btn tap44" aria-label="${closeLabel()}" onclick="toggleChat(false)"></button></div>
     <div class="chat-msgs" id="chatMsgs" aria-live="polite" aria-label="${S.lang === "bn" ? "Chat বার্তা" : "Chat messages"}"></div>
-    <div class="quick-row" role="group" aria-label="${S.lang === "bn" ? "তাড়াতাড়ি প্রশ্ন" : "Quick questions"}">
-      <button onclick="askChat('${S.lang === "bn" ? "দাম জানতে চাই" : "I want prices"}')"> ${S.lang === "bn" ? "দাম জানতে চাই" : "Prices"}</button>
-      <button onclick="askChat('delivery')"> Delivery</button>
-      <button onclick="askChat('payment')"> Payment</button>
-      <button onclick="askChat('${S.lang === "bn" ? "অর্ডার করব কীভাবে" : "How to order"}')"> ${S.lang === "bn" ? "অর্ডার" : "Order"}</button>
-      <button onclick="askChat('return')">Return</button>
-      <button onclick="askChat('${S.lang === "bn" ? "size কত হবে" : "What size"}')">Size</button>
-      <button onclick="askChat('offer')">Offer</button>
-      <button onclick="askChat('track')">Track</button>
-      <button onclick="askChat('${S.lang === "bn" ? "মানুষের সঙ্গে কথা বলব" : "Talk to human"}')">${S.lang === "bn" ? "মানুষ" : "Human"}</button>
+    <div class="quick-row" role="group" aria-label="${S.lang === "bn" ? "তাড়াতাড়ি প্রশ্ন — পাশে স্ক্রল করুন" : "Quick questions — scroll sideways"}">
+      <button class="tap44" onclick="askChat('${S.lang === "bn" ? "দাম জানতে চাই" : "I want prices"}')"> ${S.lang === "bn" ? "দাম জানতে চাই" : "Prices"}</button>
+      <button class="tap44" onclick="askChat('delivery')"> ${S.lang === "bn" ? "ডেলিভারি" : "Delivery"}</button>
+      <button class="tap44" onclick="askChat('payment')"> ${S.lang === "bn" ? "পেমেন্ট" : "Payment"}</button>
+      <button class="tap44" onclick="askChat('${S.lang === "bn" ? "অর্ডার করব কীভাবে" : "How to order"}')"> ${S.lang === "bn" ? "অর্ডার" : "Order"}</button>
+      <button class="tap44" onclick="askChat('return')">${S.lang === "bn" ? "ফেরত" : "Return"}</button>
+      <button class="tap44" onclick="askChat('${S.lang === "bn" ? "size কত হবে" : "What size"}')">${S.lang === "bn" ? "সাইজ" : "Size"}</button>
+      <button class="tap44" onclick="askChat('offer')">${S.lang === "bn" ? "অফার" : "Offer"}</button>
+      <button class="tap44" onclick="askChat('track')">${S.lang === "bn" ? "ট্র্যাক" : "Track"}</button>
+      <button class="tap44" onclick="askChat('${S.lang === "bn" ? "মানুষের সঙ্গে কথা বলব" : "Talk to human"}')">${S.lang === "bn" ? "মানুষ" : "Human"}</button>
+      ${scrollHint()}
     </div>
     <form class="chat-input" onsubmit="sendChat(event)">
       <label class="sr-only" for="chatText" style="position:absolute;left:-9999px">${S.lang === "bn" ? "আপনার প্রশ্ন লিখুন" : "Type your question"}</label>
-      <input id="chatText" autocomplete="off" placeholder="${S.lang === "bn" ? "লিখুন… যেমন: থ্রি পিসের দাম কত?" : "Type… e.g. Three piece price?"}">
+      <input id="chatText" name="chat-question" autocomplete="off" placeholder="${S.lang === "bn" ? "লিখুন… যেমন: থ্রি পিসের দাম কত?" : "Type… e.g. Three piece price?"}">
       <button type="submit" class="tap44" aria-label="${S.lang === "bn" ? "পাঠান" : "Send"}"><svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21.8 12 3.4 3.6l-.01 6.53L14 12 3.39 13.87z"/></svg></button></form>`;
   botSay(S.settings.aiGreeting || (S.lang === "bn"
     ? "আসসালামু আলাইকুম!  আমি Nejjo Fashion-এর AI সহকারী (Demo)। পোশাকের দাম, delivery, payment বা অর্ডার নিয়ে যা জানতে চান লিখুন — সঙ্গে সঙ্গে উত্তর দিচ্ছি।"
@@ -2235,6 +2292,12 @@ function addMsg(text, who){
   requestAnimationFrame(() => { box.scrollTop = box.scrollHeight; });
 }
 function botSay(text){
+  // AI উত্তরের ভেতরের Demo ফোন/delivery token আসল data/settings থেকে বসে —
+  // STORE_INFO বা delivery charge বদলালে উত্তরও বদলাবে, hardcode থাকবে না।
+  text = String(text)
+    .replaceAll("01XXX-XXXXXX", STORE_INFO.phoneDisplay)
+    .replaceAll("৳70", money(S.settings.deliveryIn))
+    .replaceAll("৳120", money(S.settings.deliveryOut));
   const box = $("#chatMsgs");
   if (box){
     const d = document.createElement("div");
@@ -2512,6 +2575,169 @@ function aiReply(raw){
   const idMatch = idRaw ? idRaw[1] + "-" + idRaw[2] : null;
   const phoneMatch = bnDigits(raw).replace(/[\s-]/g, "").match(/01[3-9]\d{8}/);
 
+
+  /* --- Round 7: আগের fallback ২০ প্রশ্ন (date, relation, 3টা, screenshot,
+     invoice/receipt, warranty/guarantee, original/copy, brand, imported,
+     button খুলে যাওয়া, zipper, pocket, বোরকা/abaya) --- দাম সব data থেকে --- */
+  const has = (...ws) => ws.some(w => q.includes(w));
+  const r7List = (arr) => arr.map(p =>
+    `• <b>${esc(pName(p))}</b> — ${money(p.price)}`).join("<br>");
+  const r7Btns = (arr) => `<br><br>` + arr.map(p =>
+    `<button class="mini-btn tap44" onclick="openProduct(${p.id})">${esc(pName(p))}</button>`).join(" ");
+
+  // তারিখ / আজ কয় তারিখ
+  if (has("তারিখ", "date", "কয় তারিখ") && !has("ডেলিভারি", "delivery", "অর্ডার", "order", "ঈদ", "eid", "অফার", "offer", "জন্ম")){
+    const now = new Date();
+    const loc = bn ? "bn-BD" : "en-GB";
+    const day = now.toLocaleDateString(loc, { weekday:"long" });
+    const full = now.toLocaleDateString(loc, { day:"numeric", month:"long", year:"numeric" });
+    return bn
+      ? `আজ <b>${day}</b>, তারিখ <b>${full}</b>।<br><br>
+         এই তারিখে অর্ডার করলে ডেলিভারি সাধারণত <b>১–২ দিনে</b> (ঢাকার ভিতরে) বা <b>২–৪ দিনে</b> (ঢাকার বাইরে) পৌঁছায় — <b>২টা বা বেশি পণ্য নিলে ডেলিভারি সম্পূর্ণ ফ্রি</b>। ক্যাশ অন ডেলিভারি আছে, তাই আগে টাকা পাঠাতে হয় না।`
+      : `Today is <b>${day}</b>, <b>${full}</b>.<br><br>
+         Orders placed today usually arrive in <b>1–2 days</b> inside Dhaka or <b>2–4 days</b> outside Dhaka — and <b>delivery is free on 2+ items</b>. Cash on delivery is available, so no advance payment is needed.`;
+  }
+
+  // বোরকা / abaya / হিজাব — collection-এ নেই, সৎ উত্তর + বিকল্প
+  if (has("বোরকা", "borka", "burqa", "abaya", "আবায়া", "হিজাব", "hijab")){
+    const alt = S.products.filter(p => ["gown", "three", "kurti"].includes(p.cat) && p.stock > 0)
+      .sort((a, b) => b.rating - a.rating).slice(0, 3);
+    return bn
+      ? `সৎভাবে বলছি — বোরকা, আবায়া বা হিজাব আমাদের বর্তমান <b>${S.products.length}টা পণ্যের</b> collection-এ <b>এখনো নেই</b>, তাই ভুল করে "আছে" বলব না।<br><br>
+         কাছাকাছি পছন্দ হতে পারে:<br>${r7List(alt)}<br>
+         থ্রি পিসের সঙ্গে ওড়না থাকে। <b>২টা বা বেশি পণ্যে ডেলিভারি ফ্রি</b>, ক্যাশ অন ডেলিভারি আছে। কোনটা দেখতে চান?${r7Btns(alt)}`
+      : `Honestly, borka, abaya and hijab are <b>not in our current ${S.products.length}-product collection</b> yet, so I will not pretend otherwise.<br><br>
+         Closest alternatives:<br>${r7List(alt)}<br>
+         Three-piece sets include a dupatta. <b>Delivery is free on 2+ items</b> and cash on delivery is available. Which would you like to see?${r7Btns(alt)}`;
+  }
+
+  // স্ত্রী/স্বামী/বোন/ভাই-এর জন্য (শুধু relation, category/বাজেট ছাড়া)
+  {
+    const relF = has("স্ত্রী", "বউ", "wife"), relM = has("স্বামী", "husband", "জামাই");
+    const relSis = has("বোন", "sister"), relBro = has("ভাই", "brother");
+    const rel = relF || relM || relSis || relBro;
+    if (rel && has("জন্য", "for") && !catHit && !has("গিফট", "gift", "উপহার", "বাজেট", "budget", "টাকা", "ঈদ", "eid", "বিয়ে", "wedding", "জন্মদিন", "birthday", "ভালো হবে", "কী কিন", "কি কিন")){
+      const forWomen = relF || relSis;
+      const picks = S.products
+        .filter(p => (forWomen ? p.gender === "women" : p.gender === "men") && !productInCat(p, "bridal") && p.stock > 0)
+        .sort((a, b) => b.rating - a.rating).slice(0, 3);
+      const whoBn = relF ? "স্ত্রীর" : relSis ? "বোনের" : relM ? "স্বামীর" : "ভাইয়ের";
+      const whoEn = relF ? "your wife" : relSis ? "your sister" : relM ? "your husband" : "your brother";
+      return bn
+        ? `${whoBn} জন্য আমাদের জনপ্রিয় পছন্দগুলো:<br>${r7List(picks)}<br><br>
+           <b>২টা বা বেশি পণ্য নিলে ডেলিভারি ফ্রি</b>, আর checkout-এ <b>গিফট মোড়ক</b> বাছলে সুন্দর করে মোড়ক করে পাঠাই (ফ্রি)। কোন ধরনের পণ্য বা কত বাজেট ভাবছেন, বললে ঠিকমতো বাছাই করে দেব।${r7Btns(picks)}`
+        : `Popular picks for ${whoEn}:<br>${r7List(picks)}<br><br>
+           <b>Delivery is free on 2+ items</b>, and free gift wrap is available at checkout. Tell me the type or budget you have in mind and I will narrow it down.${r7Btns(picks)}`;
+    }
+  }
+
+  // তিনটা কিনলে
+  if (has("তিনটা", "তিনটি", "৩টা", "3টা", "তিন ta", "তিনটি", "three piece কিনলে") && has("কিনলে", "নিলে", "কিনব", "নিব", "কিনি") && !has("থ্রি পিস", "three piece", "থ্রিপিস")){
+    const one = match.list.length === 1 ? match.list[0] : null;
+    const w10 = { code:"WELCOME10", pct:COUPONS.WELCOME10 }, e15 = { code:"EID15", pct:COUPONS.EID15 };
+    const ex = one
+      ? (bn ? `<br><br>আপনার পছন্দের <b>${esc(pName(one))}</b> (${money(one.price)}) ৩টা নিলে মোট <b>${money(one.price * 3)}</b>; ${w10.code} কুপনে ${w10.pct}% ছাড়ে <b>${money(Math.round(one.price * 3 * (1 - w10.pct / 100)))}</b>।`
+            : `<br><br>Three of <b>${esc(pName(one))}</b> (${money(one.price)} each) total <b>${money(one.price * 3)}</b>; with ${w10.code} (${w10.pct}% off) it is <b>${money(Math.round(one.price * 3 * (1 - w10.pct / 100)))}</b>.`)
+      : "";
+    return bn
+      ? `৩টা পণ্যের জন্য আলাদা কোনো "৩টা কিনলে" অফার তালিকায় নেই — তবে সুবিধা দুইটা ঠিকই পাবেন:<br>
+         • <b>২টা বা বেশি পণ্যেই ডেলিভারি সম্পূর্ণ ফ্রি</b> (৩টাতেও ফ্রি)<br>
+         • এক অর্ডারে একটা কুপন: <b>${w10.code}</b> দিলে ${w10.pct}% ছাড়, <b>${e15.code}</b> দিলে ${e15.pct}% ছাড়${ex}<br><br>
+         কোন ৩টা পণ্য ভাবছেন, নাম বললে মোট হিসাবটা করে দিচ্ছি।`
+      : `There is no separate "buy 3" offer listed, but you still get two benefits:<br>
+         • <b>Free delivery on 2+ items</b> (so 3 items ship free)<br>
+         • One coupon per order: <b>${w10.code}</b> for ${w10.pct}% off or <b>${e15.code}</b> for ${e15.pct}% off${ex}<br><br>
+         Tell me which 3 items you are thinking of and I will calculate the total.`;
+  }
+
+  // screenshot পাঠানো
+  if (has("স্ক্রিনশট", "screenshot")){
+    return bn
+      ? `এই chat-এ এখনো ছবি/screenshot পাঠানোর সুবিধা নেই (Demo)। Screenshot পাঠাতে হলে আমাদের WhatsApp নম্বরে পাঠান: <b>01XXX-XXXXXX (Demo)</b> — সঙ্গে অর্ডার নম্বরটা লিখে দিলে তাড়াতাড়ি মিলিয়ে দেখতে পারব।<br><br>
+         সাবধান: বিকাশ/নগদের <b>PIN বা OTP কারো সঙ্গে, এমনকি আমাদের সঙ্গেও, কখনো শেয়ার করবেন না</b> — পেমেন্ট যাচাইয়ে PIN/OTP লাগে না। পেমেন্টের screenshot হলে শুধু transaction নম্বরটা দেখা গেলেই চলবে।`
+      : `This chat cannot receive images or screenshots yet (Demo). Please send the screenshot to our WhatsApp number: <b>01XXX-XXXXXX (Demo)</b> — include your order ID so we can match it quickly.<br><br>
+         Important: <b>never share your bKash/Nagad PIN or OTP with anyone, including us</b> — payment verification never needs a PIN/OTP. For a payment screenshot, the transaction ID is enough.`;
+  }
+
+  // invoice / receipt
+  if (has("ইনভয়েস", "invoice", "রসিদ", "receipt")){
+    return bn
+      ? `অর্ডার শেষ হলে সফল পেজে <b>অর্ডার নম্বর, মোট টাকা আর পেমেন্টের ধরন</b> দেখায় — ওই নম্বরটাই আপনার প্রমাণ, screenshot রেখে দিন। দোকানে (POS) কিনলে ছাপানো <b>রসিদ</b> দেওয়া হয়।<br><br>
+         আলাদা invoice দরকার হলে অর্ডারের note-এ "invoice লাগবে" লিখে দিন, বা অর্ডার নম্বরসহ WhatsApp করুন: <b>01XXX-XXXXXX (Demo)</b> — টিম invoice তৈরি করে পাঠিয়ে দেবে। ইমেইলে অটো invoice এখনো চালু হয়নি (Demo)।`
+      : `After ordering, the success page shows your <b>order ID, total and payment method</b> — keep a screenshot of that as proof. In-store (POS) purchases come with a printed <b>receipt</b>.<br><br>
+         If you need a separate invoice, write "invoice needed" in the order note, or WhatsApp us with the order ID: <b>01XXX-XXXXXX (Demo)</b> — the team will prepare and send it. Automatic email invoices are not live yet (Demo).`;
+  }
+
+  // warranty / guarantee
+  if (has("ওয়ারেন্টি", "warranty", "গ্যারান্টি", "guarantee") && !has("রং", "কালার", "colour", "color", "সঙ্কুচিত", "shrink")){
+    return bn
+      ? `সৎ উত্তর: পোশাকের সঙ্গে আলাদা <b>warranty card বা guarantee card</b> দেওয়া হয় না — এমন কিছু পণ্যের বিবরণেও লেখা নেই, তাই মিথ্যা আশ্বাস দেব না।<br><br>
+         তবে সুরক্ষা আছে: ডেলিভারির সময় পণ্য দেখে নিতে পারবেন, আর <b>ত্রুটি, ভুল পণ্য বা সাইজের সমস্যা হলে ৭ দিনের মধ্যে বদলি/ফেরত</b> করা যায়। সেলাই বা বোতামের ত্রুটিও এর মধ্যেই পড়ে।`
+      : `Honest answer: there is no separate <b>warranty or guarantee card</b> with our clothing, and none is promised in the product descriptions, so I will not invent one.<br><br>
+         You are still protected: you can inspect the item at delivery, and <b>defects, wrong items or size problems can be exchanged/returned within 7 days</b> — stitching or button defects included.`;
+  }
+
+  // original / copy / নকল (জামদানি-নির্দিষ্ট প্রশ্ন পুরনো উত্তরে যাবে)
+  if (has("original", "অরিজিনাল", "copy product", "কপি পণ্য", "নকল") && !has("জামদানি", "jamdani")){
+    return bn
+      ? `আমাদের পণ্য <b>Nejjo Fashion-এর নিজস্ব collection</b> — অন্য কোনো brand-এর original পণ্য বলে দাবি করি না, আর copy পণ্যকে original সাজিয়েও বিক্রি করি না। প্রতিটা পণ্যের কাপড়, ফিট আর দাম বিবরণে যেমন লেখা, পণ্য তেমনই।<br><br>
+         ডেলিভারির সময় পণ্য হাতে দেখে নিতে পারবেন; বিবরণের সঙ্গে না মিললে বা ত্রুটি থাকলে <b>৭ দিনের মধ্যে বদলি/ফেরত</b> করা যাবে। ক্যাশ অন ডেলিভারি থাকায় আগে টাকা পাঠানোর ঝুঁকিও নেই।`
+      : `Our products are <b>Nejjo Fashion's own collection</b> — we do not claim they are another brand's originals, and we do not sell copies dressed up as originals. Fabric, fit and price are as described on each product.<br><br>
+         You can inspect the item at delivery; if it does not match the description or has a defect, <b>exchange/return within 7 days</b>. With cash on delivery there is no advance-payment risk either.`;
+  }
+
+  // brand
+  if (has("ব্র্যান্ড", "brand") && !has("জামদানি", "jamdani")){
+    return bn
+      ? `Brand-এর নাম <b>Nejjo Fashion</b> — এটা আমাদের নিজস্ব collection (Demo দোকান)। অন্য কোনো brand-এর পণ্য এখানে বিক্রি হয় না, তাই অন্য brand-এর নামে দাবিও করি না।<br><br>
+         প্রতিটা পণ্যের পেজে কাপড়, ফিট, সাইজ আর দাম দেওয়া আছে; মোট <b>${S.products.length}টা পণ্য, ${CATEGORIES.length}টা ক্যাটাগরি</b>। কোনো নির্দিষ্ট পণ্যের কথা জানতে চাইলে নামটা বলুন।`
+      : `The brand is <b>Nejjo Fashion</b> — our own collection (Demo shop). We do not sell other brands' products here, so we make no other-brand claims.<br><br>
+         Each product page lists fabric, fit, sizes and price; there are <b>${S.products.length} products in ${CATEGORIES.length} categories</b>. Ask about any specific item by name.`;
+  }
+
+  // imported / আমদানি
+  if (has("imported", "আমদানি", "বিদেশি পণ্য", "foreign product") && !has("bangladesh", "বাংলাদেশে তৈরি", "দেশি")){
+    return bn
+      ? `সৎভাবে বলছি — পণ্যগুলো imported কিনা, সেই তথ্য বিবরণে <b>লেখা নেই</b>, তাই অনুমান করে "imported" বা "দেশি" কোনোটাই বলব না। বিবরণে কাপড়, ফিট, সাইজ আর দাম দেওয়া আছে।<br><br>
+         নির্দিষ্ট কোনো পণ্যের উৎস জানা জরুরি হলে পণ্যের নামসহ WhatsApp করুন: <b>01XXX-XXXXXX (Demo)</b> — টিম যাচাই করে জানাবে। ডেলিভারির সময় পণ্য দেখে নেওয়ার সুযোগ তো আছেই।`
+      : `Honestly, whether items are imported is <b>not stated in the descriptions</b>, so I will not guess either way. Descriptions list fabric, fit, sizes and price.<br><br>
+         If the origin of a specific item matters, WhatsApp us with the product name: <b>01XXX-XXXXXX (Demo)</b> — the team will check and confirm. You can also inspect the item at delivery.`;
+  }
+
+  // বোতাম খুলে/ছিঁড়ে যাবে কিনা
+  if (has("বোতাম", "button") && has("খুলে", "ছিঁড়ে", "পড়ে", "loose", "টিকবে", "মজবুত")){
+    const one = match.list.length === 1 ? match.list[0] : null;
+    const extra = one
+      ? (bn ? `<br><br>আপনার দেখা <b>${esc(pName(one))}</b> — কাপড়: ${esc(one.fabric[S.lang])}, দাম ${money(one.price)}।`
+            : `<br><br>The item you asked about, <b>${esc(pName(one))}</b> — fabric: ${esc(one.fabric[S.lang])}, price ${money(one.price)}.`)
+      : "";
+    return bn
+      ? `বোতাম সাধারণ ব্যবহারে খুলে যাওয়ার কথা নয় — তবে সেলাইয়ের ত্রুটি থাকলে সেটা আমাদের দায়িত্ব। ডেলিভারির সময় বোতাম-সেলাই দেখে নিন; ত্রুটি পেলে <b>৭ দিনের মধ্যে বদলি/ফেরত</b> করা যাবে, বাড়তি খরচ ছাড়াই।${extra}<br><br>
+         যত্নের টিপস: ধোয়ার সময় পোশাক উল্টে নিন, বোতাম লাগিয়ে ধুলে সেলাই বেশি দিন টেকে।`
+      : `Buttons should not come loose in normal use — and if there is a stitching defect, that is on us. Check buttons and stitching at delivery; any defect can be <b>exchanged/returned within 7 days</b> at no extra cost.${extra}<br><br>
+         Care tip: wash inside-out with buttons fastened so the stitching lasts longer.`;
+  }
+
+  // zipper (সাধারণ প্রশ্ন; নির্দিষ্ট পণ্য/category হলে পুরনো উত্তর)
+  if (has("জিপার", "zipper", "zip") && !catHit && match.list.length !== 1){
+    const withZip = S.products.filter(p => /জিপার/.test(p.fabric.bn + " " + p.fit.bn) && p.stock > 0);
+    return bn
+      ? `হ্যাঁ, জিপারওয়ালা পণ্য আছে। বিবরণে জিপারের কথা লেখা আছে এমন পণ্য:<br>${r7List(withZip)}<br><br>
+         বাকি পণ্যে জিপার আছে কিনা বিবরণে লেখা নেই, তাই নিশ্চিত না হয়ে বলছি না। কোনটা দেখতে চান?${r7Btns(withZip)}`
+      : `Yes, we have items with zippers. Products whose descriptions mention a zipper:<br>${r7List(withZip)}<br><br>
+         Other descriptions do not mention zippers, so I will not claim otherwise. Which would you like to see?${r7Btns(withZip)}`;
+  }
+
+  // pocket (সাধারণ প্রশ্ন; নির্দিষ্ট পণ্য/category হলে পুরনো উত্তর)
+  if (has("পকেট", "pocket") && !catHit && match.list.length !== 1){
+    const withPocket = S.products.filter(p => /পকেট/.test(p.fabric.bn + " " + p.fit.bn) && p.stock > 0);
+    return bn
+      ? `হ্যাঁ, পকেটওয়ালা পণ্য আছে। বিবরণে পকেটের কথা লেখা আছে এমন পণ্য:<br>${r7List(withPocket)}<br><br>
+         হুডিতে সামনে ক্যাঙ্গারু পকেট, জ্যাকেটে দুই পকেট — বাকি পণ্যের বিবরণে পকেটের উল্লেখ নেই। কোনটা দেখতে চান?${r7Btns(withPocket)}`
+      : `Yes, we have items with pockets. Products whose descriptions mention pockets:<br>${r7List(withPocket)}<br><br>
+         The hoodie has a front kangaroo pocket and the jacket has two pockets; other descriptions do not mention pockets. Which would you like to see?${r7Btns(withPocket)}`;
+  }
+
   // --- Round 5 দ্বাবিংশ fix: verify20-এর 2 আংশিক (দরদাম, কাপড়ের মান) ---
   // দরদাম করা যাবে কিনা (সাধারণ তালিকা নয় — ফিক্সড দাম + coupon-এর হিসাব)
   if (/(দরদাম|bargain|negotiat)/.test(q)
@@ -2521,8 +2747,8 @@ function aiReply(raw){
     return (bn
       ? `সোজা কথায় — <b>দরদাম করা যায় না</b>, দাম সবার জন্য একই আর ছাড় দিয়েই দেওয়া আছে (প্রতিটা পণ্যে আগের দাম কেটে এখনকার দাম লেখা)। তবে দরদামের বদলে ছাড়ের ব্যবস্থা আছে: <b>WELCOME10</b> coupon-এ ১০% ছাড়${p22 ? ` — <b>${esc(p22.bn)}</b> ${money(p22.price)}-এর বদলে <b>${money(off22)}</b> পড়বে` : ""}, <b>EID15</b>-এ ১৫% ছাড়, আর ২টা+ পণ্য একসঙ্গে নিলে delivery সম্পূর্ণ ফ্রি।`
       : `Straight answer — <b>we do not bargain</b>; prices are the same for everyone and already discounted (the old price is crossed out on every product). Instead, <b>WELCOME10</b> gives 10% off${p22 ? ` — <b>${esc(p22.en)}</b> becomes <b>${money(off22)}</b> instead of ${money(p22.price)}` : ""}, <b>EID15</b> gives 15% off, and delivery is free on 2+ items.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "WELCOME10 চালু করুন" : "Apply WELCOME10"} →</button>`
-      + (p22 ? ` <button class="mini-btn" onclick="toggleChat(false);openProduct(${p22.id})">${t("details")} →</button>` : "");
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "WELCOME10 চালু করুন" : "Apply WELCOME10"} →</button>`
+      + (p22 ? ` <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p22.id})">${t("details")} →</button>` : "");
   }
   // কাপড়ের মান কেমন (generic কাপড়ের তালিকা নয় — মানের সৎ উত্তর, rating Demo বলে জানিয়ে)
   if ((((/(কাপর|fabric|cloth|material)/.test(q)
@@ -2532,13 +2758,13 @@ function aiReply(raw){
       || /(মানসম্মত|মান কেমন|মানের কেমন|ভালো মান|খারাপ মান|quality (is|of|kemon|কেমন|how))/.test(q))
       && !/(জামদানি|jamdani|রং উঠ|রঙ উঠ|ধুলে|shrink|ঘাম|আসল|নকল|original|সেলাই খুলে|ত্রুটি|ছেঁরা|ছেঁড়া)/.test(q)){
     const p22 = match.list.length === 1 ? match.list[0] : null;
-    const pool22 = catHit ? S.products.filter(p => p.cat === catHit.id && p.stock > 0) : S.products;
+    const pool22 = catHit ? S.products.filter(p => productInCat(p, catHit.id) && p.stock > 0) : S.products;
     const top22 = [...pool22].sort((a,b) => b.rating - a.rating || b.sold - a.sold).slice(0, 3);
-    const list22 = top22.map(p => `• <b>${esc(pName(p))}</b> — ${esc(bn ? productSpec(p).fabric : productSpec(p).fabricEn)}, ★ ${p.rating} (${p.reviews} review), ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
+    const list22 = top22.map(p => `• <b>${esc(pName(p))}</b> — ${esc(bn ? productSpec(p).fabric : productSpec(p).fabricEn)}, ★ ${p.rating} (${p.reviews} review), ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
     if (p22) return (bn
       ? `<b>${esc(p22.bn)}</b>-এর কাপড় <b>${esc(productSpec(p22).fabric)}</b>। Demo data-তে এর rating <b>★ ${p22.rating}</b> (${p22.reviews}টা review) — সত্যি বলতে, এই rating/review এখন <b>Demo তথ্য</b>, আসল ক্রেতার মতামত নয়, বানিয়ে ভালো বলতে চাই না। আসল মান যাচাইয়ের উপায় হলো <b>delivery-র সামনে পণ্য হাতে দেখে নেওয়া</b> — ছবির সঙ্গে না মিললে বা মানে সন্তুষ্ট না হলে তখনই ফেরত দিলে টাকা দিতে হবে না, আর ত্রুটি থাকলে ৭ দিনের মধ্যে exchange করা যাবে। দাম <b>${money(p22.price)}</b>।`
       : `The <b>${esc(p22.en)}</b> is made of <b>${esc(productSpec(p22).fabricEn)}</b>. Its rating in this demo data is <b>★ ${p22.rating}</b> (${p22.reviews} reviews) — honestly, those ratings are <b>demo data</b>, not real customer feedback. The real quality check is at delivery: <b>inspect the product in front of the delivery man</b> and return it without paying if it does not match, or exchange within 7 days for any defect. Price <b>${money(p22.price)}</b>.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openProduct(${p22.id})">${t("details")} →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p22.id})">${t("details")} →</button>`;
     return (bn
       ? `কাপড়ের মান নিয়ে সৎ উত্তর দিচ্ছি: প্রতিটা পণ্যের কাপড়ের তথ্য product page-এ লেখা আছে (বেশিরভাগই কটন/কটন-মিক্স, হুডিতে ফ্লিস কটন, শাড়ি/গাউনে সিল্ক-মিক্স — সবই Demo বিবরণ)। Website-এ দেখানো rating/review এখন <b>Demo তথ্য</b>, আসল ক্রেতার মতামত নয় — তাই শুধু rating দেখে মানের গ্যারান্টি বানিয়ে বলতে চাই না। আসল যাচাইটা হবে <b>delivery-র সামনে পণ্য হাতে দেখে</b>: ছবির সঙ্গে না মিললে বা মানে সন্তুষ্ট না হলে তখনই ফেরত, টাকা দিতে হবে না; ত্রুটি থাকলে ৭ দিনের মধ্যে exchange। ${catHit ? esc(catHit.bn) + "-এর মধ্যে " : ""}Demo rating-এ উপরের দিকে থাকা কয়েকটা:<br>`
       : `An honest answer on fabric quality: every product page lists its fabric (mostly cotton/cotton-mix, fleece cotton hoodies, silk-mix sarees/gowns — all demo descriptions). The ratings/reviews on this site are <b>demo data</b>, not real customer feedback, so I will not promise quality from ratings alone. The real check is at delivery: <b>inspect the product in front of the delivery man</b> and return it without paying if it does not match, or exchange within 7 days for any defect. Top-rated ${catHit ? esc(catHit.en) + " " : ""}items in the demo data:<br>`)
@@ -2548,7 +2774,7 @@ function aiReply(raw){
   }
 
   // --- Round 5 শেষ fix (Fix 24): verify22-এর 3 fallback + আংশিক + আগের-দামের 2 ভঙ্গি ---
-  const list24 = arr => arr.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
+  const list24 = arr => arr.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
   // ভালো আছেন (শুভেচ্ছা — কেমন আছেন-এর মতোই, fallback নয়)
   if (/^(আপনারা |আপনি |তোমরা |তুমি )?(ভালো আছেন|ভালো আছো|ভালো আছ|ভাল আছেন|are you well|hope you are well)/.test(q)
       && q.length <= 40 && !/দাম|price|delivery|ডেলিভারি|order|অর্ডার/.test(q)) return bn
@@ -2564,7 +2790,7 @@ function aiReply(raw){
     return (bn
       ? `সত্যি বলতে, <b>ড্রাই ক্লিন বাধ্যতামূলক — এমন কথা Demo বিবরণে লেখা নেই</b>, আর আমাদের নিজেদের dry clean service-ও নেই। ${p24 ? `<b>${esc(p24.bn)}</b>-এর কাপড় <b>${esc(productSpec(p24).fabric)}</b> — ${heavy24 ? "সিল্ক/জরি কাজের পোশাকে বাসায় ধোয়ার বদলে <b>dry clean করালে কাজ আর রং ভালো থাকে</b>, বাসায় ধুলে ঠান্ডা পানিতে আলাদা, হালকা হাতে ধুয়ে ছায়ায় শুকাবেন" : "কটন জাতীয় কাপড় <b>বাসায় ঠান্ডা পানিতে আলাদা ধুলেই চলবে</b>, dry clean লাগবে না"}। দাম ${money(p24.price)}।` : "আমাদের বেশিরভাগ পোশাক কটন/কটন-মিক্স — <b>বাসায় ঠান্ডা পানিতে আলাদা ধুলেই চলবে, dry clean লাগবে না</b>। তবে সিল্ক, ব্রাইডাল আর ভারী জরি কাজের পোশাকে <b>dry clean করালে কাজ আর রং ভালো থাকে</b>। নির্দিষ্ট পণ্যের নাম বললে তার কাপড় ধরে বলে দিচ্ছি।"}`
       : `Honestly, <b>dry cleaning is not listed as compulsory in the demo description</b>, and we do not run a dry-clean service. ${p24 ? `The <b>${esc(p24.en)}</b> is <b>${esc(productSpec(p24).fabricEn)}</b> — ${heavy24 ? "<b>dry cleaning keeps silk/zari work and colour at their best</b>; at home, wash separately in cold water and dry in shade" : "<b>cotton-type fabric washes fine at home</b> in cold water, no dry clean needed"}. Price ${money(p24.price)}.` : "Most items are cotton/cotton-mix and <b>wash fine at home in cold water</b>. For silk, bridal and heavy zari work, <b>dry cleaning keeps the work and colour at their best</b>. Name a product and I will answer for its fabric."}`)
-      + (p24 ? `<br><button class="mini-btn" onclick="toggleChat(false);openProduct(${p24.id})">${t("details")} →</button>` : "");
+      + (p24 ? `<br><button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p24.id})">${t("details")} →</button>` : "");
   }
   // নতুন পণ্য কয়টা (সংখ্যাটাই আগে — কোনগুলো-র তালিকার সঙ্গে গুলিয়ে নয়)
   const gender24 = /(মেয়েদের|মহিলাদের|women|ladies)/.test(q) ? "women"
@@ -2575,7 +2801,7 @@ function aiReply(raw){
       && !/(কবে|কখন|when)/.test(q)){
     let pool24 = S.products.filter(p => p.isNew && p.stock > 0);
     if (gender24) pool24 = pool24.filter(p => p.gender === gender24);
-    if (catHit) pool24 = pool24.filter(p => p.cat === catHit.id);
+    if (catHit) pool24 = pool24.filter(p => productInCat(p, catHit.id));
     const womenNew24 = S.products.filter(p => p.isNew && p.gender === "women").length;
     const menNew24 = S.products.filter(p => p.isNew && p.gender === "men").length;
     const list24n = [...pool24].sort((a,b) => b.sold - a.sold).slice(0, 4);
@@ -2586,7 +2812,7 @@ function aiReply(raw){
       ? `${gender24 ? (gender24 === "women" ? "মেয়েদের" : "ছেলেদের") + " " : ""}${catHit ? esc(catHit.bn) + "-এ " : ""}নতুন পণ্য এখন <b>${pool24.length}টা</b> আছে (কার্ডে NEW লেখা)${!gender24 && !catHit ? ` — মেয়েদের ${womenNew24}টা আর ছেলেদের ${menNew24}টা` : ""}। জনপ্রিয় কয়েকটা:<br>`
       : `There are <b>${pool24.length} new products</b> ${gender24 ? "for " + (gender24 === "women" ? "women" : "men") + " " : ""}${catHit ? "in " + esc(catHit.en) + " " : ""}right now (NEW badge)${!gender24 && !catHit ? ` — ${womenNew24} women's and ${menNew24} men's` : ""}. Popular picks:<br>`)
       + list24(list24n)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openShop('${catHit ? catHit.id : "all"}')">${bn ? "সব পণ্য দেখুন" : "See all products"} →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openShop('${catHit ? catHit.id : "all"}')">${bn ? "সব পণ্য দেখুন" : "See all products"} →</button>`;
   }
   // Delivery man টাকা বেশি চাইছে (অভিযোগের নির্দিষ্ট উত্তর — বাড়তি টাকা দেবেন না)
   if (/(delivery ?man|ডেলিভারি ?ম্যান|ডেলিভারিম্যান)/.test(q)
@@ -2610,7 +2836,7 @@ function aiReply(raw){
     return (bn
       ? `হ্যাঁ, <b>বাসায় আয়রন করা যাবে</b>। সত্যি বলতে, আয়রনের তাপের নির্দেশ Demo বিবরণে আলাদা করে লেখা নেই, তাই কাপড় ধরে সাধারণ নিয়মটাই বলছি: ${p24 ? `<b>${esc(p24.bn)}</b> (${esc(productSpec(p24).fabric)}) — ${delicate24 ? "<b>সবচেয়ে কম তাপে, উল্টো করে</b> আয়রন করুন, জরি/কাজের উপর সরাসরি আয়রন বসাবেন না, উপরে পাতলা সুতি কাপড় দিয়ে আয়রন করলে নিরাপদ" : knit24 ? "<b>কম তাপে হালকা করে</b> আয়রন করুন, টেনে ধরবেন না — নিট/ফ্লিস কাপড়ে বেশি তাপে আকার বদলে যেতে পারে" : "<b>মাঝারি তাপে</b> আয়রন করলেই ভাঁজ উঠে যাবে, ছাপা/কাজ থাকলে উল্টো করে নিন"}। দাম ${money(p24.price)}।` : "<b>কটন পোশাকে মাঝারি তাপ</b>, <b>সিল্ক/জরি কাজে সবচেয়ে কম তাপে উল্টো করে</b> (উপরে পাতলা সুতি কাপড় দিয়ে), আর <b>নিট/ফ্লিসে কম তাপে হালকা করে</b> আয়রন করুন। নির্দিষ্ট পণ্যের নাম বললে তার কাপড় ধরে বলে দিচ্ছি।"}`
       : `Yes, <b>you can iron it at home</b>. Honestly, ironing temperatures are not listed in the demo description, so here is the general rule by fabric: ${p24 ? `<b>${esc(p24.en)}</b> (${esc(productSpec(p24).fabricEn)}) — ${delicate24 ? "iron on the <b>lowest heat, inside-out</b>, never directly on zari work; a thin cotton cloth on top is safest" : knit24 ? "iron <b>gently on low heat</b> without stretching — knit/fleece can change shape with high heat" : "<b>medium heat</b> removes folds; turn inside-out if there is print/work"}. Price ${money(p24.price)}.` : "<b>medium heat for cotton</b>, <b>lowest heat inside-out for silk/zari</b> (thin cotton cloth on top), and <b>gentle low heat for knit/fleece</b>. Name a product and I will answer for its fabric."}`)
-      + (p24 ? `<br><button class="mini-btn" onclick="toggleChat(false);openProduct(${p24.id})">${t("details")} →</button>` : "");
+      + (p24 ? `<br><button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p24.id})">${t("details")} →</button>` : "");
   }
   // স্ত্রী/স্বামী/আত্মীয়ের জন্য নির্দিষ্ট category দেখানো (category হিসাব নয় — পণ্যের তালিকা দামসহ)
   const rel24 = /(স্ত্রী|বউ)/.test(q) ? { bn:"স্ত্রীর", en:"your wife", gender:"women" }
@@ -2628,7 +2854,7 @@ function aiReply(raw){
   if (rel24 && catHit
       && /(দেখান|দেখাও|দেখতে|আছে|চাই|নেব|কিনব|show|want|need)/.test(q)
       && !/(দাম|price|কত|how much|stock|স্টক|size|সাইজ|বাজেট|budget|উপহার|gift|ঈদ|eid|জন্মদিন|birthday|টাকায়|টাকার মধ্যে|under|বিয়ে|wedding)/.test(q)){
-    let pool24 = S.products.filter(p => p.cat === catHit.id && p.stock > 0);
+    let pool24 = S.products.filter(p => productInCat(p, catHit.id) && p.stock > 0);
     const genderPool24 = pool24.filter(p => p.gender === rel24.gender);
     if (genderPool24.length) pool24 = genderPool24;
     const color24 = [...new Set(S.products.flatMap(p => p.colors || []))]
@@ -2640,7 +2866,7 @@ function aiReply(raw){
         ? `সত্যি বলতে, ${rel24.bn} জন্য <b>${esc(color24)} রঙের ${esc(catHit.bn)} এখন সংগ্রহে নেই</b>। ${esc(catHit.bn)}-এর মধ্যে যা আছে:<br>`
         : `Honestly, <b>no ${esc(colorName(color24))} ${esc(catHit.en)} for ${rel24.en}</b> right now. What we do have in ${esc(catHit.en)}:<br>`)
         + list24([...pool24].sort((a,b) => b.sold - a.sold).slice(0, 4))
-        + `<br><button class="mini-btn" onclick="toggleChat(false);openShop('${catHit.id}')">${bn ? esc(catHit.bn) + " সব দেখুন" : "See all " + esc(catHit.en)} →</button>`;
+        + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openShop('${catHit.id}')">${bn ? esc(catHit.bn) + " সব দেখুন" : "See all " + esc(catHit.en)} →</button>`;
       pool24 = colorPool24;
     }
     const prices24 = pool24.map(p => p.price);
@@ -2650,14 +2876,14 @@ function aiReply(raw){
       + list24([...pool24].sort((a,b) => b.sold - a.sold).slice(0, 4))
       + (bn ? "<br>Size আর রং product page-এ বেছে নেওয়া যাবে; উপহার হলে checkout-এ gift wrap ফ্রি।"
             : "<br>Choose size and colour on the product page; gift wrap is free at checkout.")
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openShop('${catHit.id}')">${bn ? esc(catHit.bn) + " সব দেখুন" : "See all " + esc(catHit.en)} →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openShop('${catHit.id}')">${bn ? esc(catHit.bn) + " সব দেখুন" : "See all " + esc(catHit.en)} →</button>`;
   }
   // আত্মীয়ের জন্য কী ভালো হবে (category ছাড়া সাধারণ সাজেশন — fallback নয়)
   if (rel24 && !catHit
       && /(কী ভালো|কি ভালো|কোনটা ভালো|কী নেব|কী কিনব|কী দেব|কোনটা নেব|recommend|what.*good)/.test(q)
       && !/(বাজেট|budget|উপহার|gift|ঈদ|eid|জন্মদিন|birthday|বিয়ে|wedding|টাকায়|টাকার মধ্যে|under)/.test(q)){
     let pool24 = S.products.filter(p => p.gender === rel24.gender && p.stock > 0);
-    if (rel24.gender === "women") pool24 = pool24.filter(p => p.cat !== "bridal");
+    if (rel24.gender === "women") pool24 = pool24.filter(p => !productInCat(p, "bridal"));
     const list24s = [...pool24].sort((a,b) => b.sold - a.sold).slice(0, 4);
     return (bn
       ? `${rel24.bn} জন্য জনপ্রিয় পোশাকগুলো থেকে বেছে দিলাম (${rel24.gender === "women" ? "মেয়েদের" : "ছেলেদের"} পোশাকই):<br>`
@@ -2665,7 +2891,7 @@ function aiReply(raw){
       + list24(list24s)
       + (bn ? "<br>কোন ধরনের পোশাক (শাড়ি/থ্রি পিস/পাঞ্জাবি/হুডি) আর বাজেট বললে আরো ঠিকমতো বেছে দিচ্ছি। উপহার হলে checkout-এ gift wrap ফ্রি।"
             : "<br>Tell me the type (saree/three piece/panjabi/hoodie) and budget for a closer pick. Gift wrap is free at checkout.")
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openCollection('${rel24.gender}')">${bn ? "সব পোশাক দেখুন" : "See the full collection"} →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openCollection('${rel24.gender}')">${bn ? "সব পোশাক দেখুন" : "See the full collection"} →</button>`;
   }
   // নির্দিষ্ট পণ্যের আগের দাম (ওড়না/ঈদের সাধারণ উত্তরে যাবে না — আগের দাম + এখনকার দাম)
   if (/(আগের দাম|আগে দাম|old price|previous price|আগে কত ছিল|আগে কত টাকা ছিল)/.test(q)
@@ -2677,9 +2903,9 @@ function aiReply(raw){
           + "<br>তার উপর WELCOME10 coupon-এ আরো ১০% ছাড়, ২টা+ পণ্যে delivery ফ্রি।"
         : picks24.map(p => `The <b>old price of ${esc(p.en)} was ${p.old ? money(p.old) : "not listed in the demo description"}</b>; now it is <b>${money(p.price)}</b>${p.old ? ` (you save ${money(p.old - p.price)})` : ""}.`).join("<br>")
           + "<br>Plus 10% off with WELCOME10 and free delivery on 2+ items.")
-        + `<br>` + picks24.map(p => `<button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>`).join(" ");
+        + `<br>` + picks24.map(p => `<button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>`).join(" ");
     }
-    const pool24 = catHit ? S.products.filter(p => p.cat === catHit.id && p.old) : S.products.filter(p => p.old);
+    const pool24 = catHit ? S.products.filter(p => productInCat(p, catHit.id) && p.old) : S.products.filter(p => p.old);
     const olds24 = pool24.map(p => p.old);
     return bn
       ? `${catHit ? esc(catHit.bn) + "-এর " : "সব পণ্যের "}আগের দাম ছিল <b>${money(Math.min(...olds24))} – ${money(Math.max(...olds24))}</b>, এখন প্রতিটাতেই ছাড় দিয়ে কম দাম রাখা আছে (কার্ডে আগের দাম কেটে লেখা)। নির্দিষ্ট পণ্যের নাম বা code বললে তার আগের দাম আর এখনকার দাম ঠিকঠাক বলে দিচ্ছি।`
@@ -2687,7 +2913,7 @@ function aiReply(raw){
   }
 
   // --- Round 5 ত্রয়োবিংশ fix: verify21-এর 4 fallback + আংশিক ---
-  const list23 = arr => arr.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
+  const list23 = arr => arr.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
   const off23 = p => p.price - Math.round(p.price * 10 / 100);
   // ভাষা বদলে কথা বলা (বাংলায় / English please — fallback নয়, সেই ভাষাতেই উত্তর)
   if (/(বাংলায়|বাংলাতে|banglay|bangla)/.test(q)
@@ -2712,14 +2938,14 @@ function aiReply(raw){
   if (/(মেম্বারশিপ|membership|মেম্বার কার্ড|member card|মেম্বার হতে|member হতে|মেম্বার হব)/.test(q)) return (bn
     ? `সত্যি বলতে, <b>টাকা দিয়ে কেনা membership বা member card এই Demo-তে নেই</b> — বানিয়ে বলতে চাই না। তবে সদস্যের মতো সুবিধা এমনিতেই আছে: <b>account খোলা ফ্রি</b> (order করতে account লাগবেই না), আর <b>loyalty point</b> জমে — প্রতি 100 টাকার কেনাকাটায় 1 point, checkout-এ 1 point = ১ টাকা ছাড় (এক order-এ সর্বোচ্চ 200)। এখন আপনার <b>${S.points} point</b> আছে (Demo)। ছাড়ের জন্য সবার জন্যই <b>WELCOME10</b>-এ ১০% আর <b>EID15</b>-এ ১৫% coupon আছে।`
     : `Honestly, <b>there is no paid membership or member card in this demo</b>. But member-like benefits are free: <b>accounts are free</b> (and not required to order), and <b>loyalty points</b> earn 1 point per ৳100 spent, worth ৳1 off each at checkout (max 200 per order). You currently have <b>${S.points} points</b> (Demo). Everyone also gets <b>WELCOME10</b> 10% / <b>EID15</b> 15% coupons.`)
-    + `<br><button class="mini-btn" onclick="toggleChat(false);go('account')">${bn ? "Account / point দেখুন" : "See account / points"} →</button>`;
+    + `<br><button class="mini-btn tap44" onclick="toggleChat(false);go('account')">${bn ? "Account / point দেখুন" : "See account / points"} →</button>`;
   // মেয়েদের/ছেলেদের নতুন পণ্য (অন্য লিঙ্গের পণ্য মেশানো নয়)
   const genderNew23 = /(মেয়েদের|মহিলাদের|women|ladies)/.test(q) ? "women"
     : /(ছেলেদের|পুরুষদের|\bmen\b|gents)/.test(q) ? "men" : null;
   if (genderNew23 && /(নতুন|new)/.test(q)
       && !/(ঈদ|eid|উপহার|gift|বাজেট|budget|টাকায়|টাকার মধ্যে)/.test(q)){
     let pool23 = S.products.filter(p => p.isNew && p.gender === genderNew23 && p.stock > 0);
-    if (catHit) pool23 = pool23.filter(p => p.cat === catHit.id);
+    if (catHit) pool23 = pool23.filter(p => productInCat(p, catHit.id));
     const list23n = [...pool23].sort((a,b) => b.sold - a.sold).slice(0, 4);
     if (!pool23.length) return bn
       ? `সত্যি বলতে, ${genderNew23 === "women" ? "মেয়েদের" : "ছেলেদের"} ${catHit ? esc(catHit.bn) + "-এ " : ""}নতুন পণ্য এখন নেই। অন্য category-র নতুন পণ্য দেখতে চাইলে বলুন, দামসহ সাজিয়ে দিচ্ছি।`
@@ -2728,25 +2954,25 @@ function aiReply(raw){
       ? `হ্যাঁ, ${genderNew23 === "women" ? "মেয়েদের" : "ছেলেদের"} জন্য <b>নতুন ${pool23.length}টা পণ্য</b> এসেছে (কার্ডে NEW লেখা)${catHit ? ", " + esc(catHit.bn) + "-এর মধ্যে" : ""}। জনপ্রিয় কয়েকটা:<br>`
       : `Yes, <b>${pool23.length} new ${genderNew23 === "women" ? "women's" : "men's"} products</b> have arrived (NEW badge). Popular picks:<br>`)
       + list23(list23n)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openCollection('${genderNew23}')">${bn ? (genderNew23 === "women" ? "মেয়েদের সব পোশাক দেখুন" : "ছেলেদের সব পোশাক দেখুন") : "See the full collection"} →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openCollection('${genderNew23}')">${bn ? (genderNew23 === "women" ? "মেয়েদের সব পোশাক দেখুন" : "ছেলেদের সব পোশাক দেখুন") : "See the full collection"} →</button>`;
   }
   // ঈদে অফার (collection-এর তালিকা নয় — ছাড়ের হিসাব)
   if (/(ঈদ|eid)/.test(q) && /(অফার|offer|ছার|ছাড়|discount|coupon|কুপন)/.test(q)
       && !/(কবে|কখন|শেষ|মেয়াদ)/.test(q)) return (bn
-    ? `হ্যাঁ, <b>ঈদে অফার আছে</b>: <b>EID15</b> coupon-এ <b>১৫% ছাড়</b>, <b>WELCOME10</b>-এ ১০% ছাড়, আর <b>২টা+ পণ্য একসঙ্গে নিলে delivery সম্পূর্ণ ফ্রি</b> (সারা দেশে)। Cart/checkout-এর coupon ঘরে code লিখলেই ছাড় বাদ যাবে — এক order-এ একটাই coupon বসবে, তাই EID15-ই সবচেয়ে লাভের। সত্যি বলতে, অফারের শেষ তারিখ Demo-তে লেখা নেই।${catHit ? ` ${esc(catHit.bn)}-এর দাম এখন ${money(Math.min(...S.products.filter(p => p.cat === catHit.id).map(p => p.price)))} থেকে শুরু, EID15-এ আরো ১৫% কমবে।` : " ঈদের পোশাক দেখতে চাইলে বলুন, দামসহ সাজিয়ে দিচ্ছি।"}`
+    ? `হ্যাঁ, <b>ঈদে অফার আছে</b>: <b>EID15</b> coupon-এ <b>১৫% ছাড়</b>, <b>WELCOME10</b>-এ ১০% ছাড়, আর <b>২টা+ পণ্য একসঙ্গে নিলে delivery সম্পূর্ণ ফ্রি</b> (সারা দেশে)। Cart/checkout-এর coupon ঘরে code লিখলেই ছাড় বাদ যাবে — এক order-এ একটাই coupon বসবে, তাই EID15-ই সবচেয়ে লাভের। সত্যি বলতে, অফারের শেষ তারিখ Demo-তে লেখা নেই।${catHit ? ` ${esc(catHit.bn)}-এর দাম এখন ${money(Math.min(...S.products.filter(p => productInCat(p, catHit.id)).map(p => p.price)))} থেকে শুরু, EID15-এ আরো ১৫% কমবে।` : " ঈদের পোশাক দেখতে চাইলে বলুন, দামসহ সাজিয়ে দিচ্ছি।"}`
     : `Yes, <b>Eid offers are on</b>: <b>EID15</b> for <b>15% off</b>, <b>WELCOME10</b> for 10% off, and <b>free delivery on 2+ items</b> nationwide. Enter the code in the cart/checkout coupon box — one coupon per order, so EID15 saves the most. Honestly, no offer end date is listed in this demo.`)
-    + `<br><button class="mini-btn" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "WELCOME10 চালু করুন" : "Apply WELCOME10"} →</button>`;
+    + `<br><button class="mini-btn tap44" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "WELCOME10 চালু করুন" : "Apply WELCOME10"} →</button>`;
   // দাম পরে কমবে কিনা (ভবিষ্যতের নিশ্চয়তা নয় — এখনই coupon-এ কম)
   if (/(দাম|price)/.test(q) && /(কমবে|কমে যাবে|কমে যাব|kombe|drop|decrease|go down|come down)/.test(q)
       && !/(সবচেয়ে কম|কম দামি|কম দামের|cheapest|পাইকারি|wholesale)/.test(q)){
     const p23 = match.list.length === 1 ? match.list[0] : null;
-    const pool23 = catHit ? S.products.filter(p => p.cat === catHit.id && p.stock > 0) : [];
+    const pool23 = catHit ? S.products.filter(p => productInCat(p, catHit.id) && p.stock > 0) : [];
     const cheap23 = pool23.length ? [...pool23].sort((a,b) => a.price - b.price)[0] : null;
     return (bn
       ? `সত্যি বলতে, <b>পরে দাম কমবে কিনা সেই নিশ্চয়তা দিতে পারি না</b> — দাম ছাড় দিয়েই দেওয়া আছে, সেলের তারিখও Demo-তে লেখা নেই। তবে অপেক্ষা না করে <b>এখনই কমে কেনা যাবে</b>: WELCOME10 coupon-এ ১০% আর EID15-এ ১৫% ছাড়${p23 ? ` — <b>${esc(p23.bn)}</b> ${money(p23.price)}-এর বদলে <b>${money(off23(p23))}</b> (WELCOME10) পড়বে` : cheap23 ? ` — ${esc(catHit.bn)} এখন ${money(Math.min(...pool23.map(p => p.price)))}–${money(Math.max(...pool23.map(p => p.price)))}, সবচেয়ে কমটা <b>${esc(cheap23.bn)}</b> ${money(cheap23.price)}, coupon-এ <b>${money(off23(cheap23))}</b>` : ""}, আর ২টা+ পণ্যে delivery ফ্রি।`
       : `Honestly, <b>we cannot promise prices will drop later</b> — prices are already discounted and no sale date is listed. But you can pay less <b>right now</b>: WELCOME10 for 10% off and EID15 for 15% off${p23 ? ` — <b>${esc(p23.en)}</b> becomes <b>${money(off23(p23))}</b> instead of ${money(p23.price)}` : ""}, plus free delivery on 2+ items.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "WELCOME10 চালু করুন" : "Apply WELCOME10"} →</button>`
-      + (p23 ? ` <button class="mini-btn" onclick="toggleChat(false);openProduct(${p23.id})">${t("details")} →</button>` : "");
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "WELCOME10 চালু করুন" : "Apply WELCOME10"} →</button>`
+      + (p23 ? ` <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p23.id})">${t("details")} →</button>` : "");
   }
   // দাম বেশি মনে হচ্ছে (সাধারণ তালিকা নয় — coupon + কম দামের বিকল্প)
   if (((/(দাম|price)/.test(q) && /(বেশি|beshi)/.test(q)
@@ -2755,15 +2981,15 @@ function aiReply(raw){
       || (match.list.length === 1 && /(দাম বেশি|দামটা বেশি)$/.test(q)))
       && !/(সবচেয়ে|কোনটা|কোন পণ্য|পাইকারি|wholesale)/.test(q)){
     const p23 = match.list.length === 1 ? match.list[0] : null;
-    const altPool23 = (p23 ? S.products.filter(p => p.cat === p23.cat && p.id !== p23.id && p.price < p23.price)
-      : catHit ? S.products.filter(p => p.cat === catHit.id)
+    const altPool23 = (p23 ? S.products.filter(p => productInCat(p, p23.cat) && p.id !== p23.id && p.price < p23.price)
+      : catHit ? S.products.filter(p => productInCat(p, catHit.id))
       : S.products).filter(p => p.stock > 0);
     const alts23 = [...altPool23].sort((a,b) => a.price - b.price).slice(0, 3);
     return (bn
       ? `বুঝতে পারছি — তবে দামগুলো <b>আগের দাম থেকে ছাড় দিয়েই</b> রাখা, তার উপর <b>WELCOME10</b>-এ আরো ১০% আর <b>EID15</b>-এ ১৫% ছাড় আছে${p23 ? `। <b>${esc(p23.bn)}</b> ${money(p23.price)}-এর বদলে coupon-এ <b>${money(off23(p23))}</b> পড়বে` : ""}, ২টা+ পণ্যে delivery-ও ফ্রি।${alts23.length ? " কম দামে মানানসই কয়েকটা:<br>" : ""}`
       : `I understand — prices are <b>already discounted</b> from the old price, plus <b>WELCOME10</b> 10% / <b>EID15</b> 15% off${p23 ? `. <b>${esc(p23.en)}</b> becomes <b>${money(off23(p23))}</b> instead of ${money(p23.price)} with a coupon` : ""}, and delivery is free on 2+ items.${alts23.length ? " Lower-priced picks:<br>" : ""}`)
       + (alts23.length ? list23(alts23) : "")
-      + `<br><button class="mini-btn" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "WELCOME10 চালু করুন" : "Apply WELCOME10"} →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "WELCOME10 চালু করুন" : "Apply WELCOME10"} →</button>`;
   }
   // ফাইনাল দাম (সাধারণ তালিকা নয় — নির্দিষ্ট পণ্য/category ধরে হিসাব)
   if (/(ফাইনাল দাম|final দাম|final price|ফাইনাল price)/.test(q)){
@@ -2771,14 +2997,14 @@ function aiReply(raw){
     if (p23) return (bn
       ? `<b>${esc(p23.bn)}</b>-এর ফাইনাল দাম <b>${money(p23.price)}</b>${p23.old ? ` (আগের দাম ${money(p23.old)} থেকে ছাড় দিয়ে)` : ""} — দরদামে আর কমে না। তবে <b>WELCOME10</b> coupon-এ ১০% কমে <b>${money(off23(p23))}</b> পড়বে, EID15-এ ১৫% ছাড়, আর ২টা+ পণ্যে delivery ফ্রি।`
       : `The final price of <b>${esc(p23.en)}</b> is <b>${money(p23.price)}</b> — fixed, no bargaining. With <b>WELCOME10</b> it becomes <b>${money(off23(p23))}</b>, EID15 gives 15% off, and delivery is free on 2+ items.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "WELCOME10 চালু করুন" : "Apply WELCOME10"} →</button> <button class="mini-btn" onclick="toggleChat(false);openProduct(${p23.id})">${t("details")} →</button>`;
-    const pool23 = catHit ? S.products.filter(p => p.cat === catHit.id && p.stock > 0) : S.products;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "WELCOME10 চালু করুন" : "Apply WELCOME10"} →</button> <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p23.id})">${t("details")} →</button>`;
+    const pool23 = catHit ? S.products.filter(p => productInCat(p, catHit.id) && p.stock > 0) : S.products;
     const prices23 = pool23.map(p => p.price);
     const cheap23 = [...pool23].sort((a,b) => a.price - b.price)[0];
     return (bn
       ? `${catHit ? esc(catHit.bn) + "-এর " : "সব পণ্যের "}ফাইনাল দাম <b>${money(Math.min(...prices23))} – ${money(Math.max(...prices23))}</b> — ছাড় দিয়েই দেওয়া, দরদামে কমে না। সবচেয়ে কমটা <b>${esc(cheap23.bn)}</b> ${money(cheap23.price)}, WELCOME10 coupon-এ <b>${money(off23(cheap23))}</b> পড়বে। নির্দিষ্ট পণ্যের নাম বললে তার ফাইনাল দামটা couponসহ হিসাব করে দিচ্ছি।`
       : `Final prices${catHit ? " for " + esc(catHit.en) : ""} are <b>${money(Math.min(...prices23))} – ${money(Math.max(...prices23))}</b>, already discounted and fixed. The cheapest is <b>${esc(cheap23.en)}</b> at ${money(cheap23.price)}, or <b>${money(off23(cheap23))}</b> with WELCOME10. Name a product for its exact final price.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "WELCOME10 চালু করুন" : "Apply WELCOME10"} →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "WELCOME10 চালু করুন" : "Apply WELCOME10"} →</button>`;
   }
   // ওয়েবসাইট/online থেকে order নিরাপদ কিনা (সাধারণ order নিয়ম নয় — নিরাপত্তার উত্তর)
   if (/(নিরাপদ|নিরাপত্তা|safe|secure|security|ঝুঁকি)/.test(q)
@@ -2792,17 +3018,17 @@ function aiReply(raw){
         && !catHit && match.list.length !== 1
         && !/(দাম|price|stock|স্টক|উপহার|gift|বাজেট|budget|নতুন|new)/.test(q))){
     const catList22 = CATEGORIES.map(c => {
-      const n = S.products.filter(p => p.cat === c.id).length;
+      const n = S.products.filter(p => productInCat(p, c.id)).length;
       return bn ? `${esc(c.bn)} ${n}টা` : `${esc(c.en)} ${n}`;
     }).join(", ");
     return (bn
       ? `আমাদের সংগ্রহে এখন মোট <b>${S.products.length}টা পণ্য</b> আছে, <b>${CATEGORIES.length}টা category</b>-তে: ${catList22}। মহিলা আর পুরুষ — দুজনের পোশাকই আছে, শীত আর গরমের পোশাকও। কোন category-র পণ্য দেখতে চান বলুন, দামসহ সাজিয়ে দিচ্ছি।`
       : `We currently have <b>${S.products.length} products</b> in <b>${CATEGORIES.length} categories</b>: ${catList22}. Clothing for both women and men, including winter and summer wear. Tell me a category and I will list it with prices.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openShop('all')">${bn ? "সব পণ্য দেখুন" : "See all products"} →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openShop('all')">${bn ? "সব পণ্য দেখুন" : "See all products"} →</button>`;
   }
 
   // --- Round 5 একবিংশ fix: verify19-এর 2 variant + দিক-ভুল + আংশিক ---
-  const list21 = arr => arr.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
+  const list21 = arr => arr.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
   const amt21 = (() => {
     const d = q.match(/(\d{3,6})/); if (d) return Number(d[1]);
     if (/(দেড়|দের) হাজার/.test(q)) return 1500;
@@ -2823,7 +3049,7 @@ function aiReply(raw){
         ? `<b>${esc(sage21.bn)}</b> (${money(sage21.price)})-তে সামনে <b>ক্যাঙ্গারু পকেট</b> আছে — দুই পাশ দিয়ে হাত ঢোকানো যায়, মোবাইলও রাখা যায়। <b>${esc(char21.bn)}</b> (${money(char21.price)})-এর বিবরণে পকেটের কথা আলাদা করে লেখা নেই, সত্যি বলতে পকেট কয়টা নিশ্চিত বলা যাচ্ছে না। ছবিতে zoom করে দেখা যাবে, delivery-তে হাতে দেখে না মিললে ফেরত দেওয়া যাবে।`
         : `The <b>${esc(sage21.en)}</b> (${money(sage21.price)}) has a front <b>kangaroo pocket</b>. Pocket details are not listed for the charcoal hoodie (${money(char21.price)}).`;
     }
-    const list21p = isJacket21 ? [S.products.find(p => p.id === 36)] : S.products.filter(p => p.cat === "pant");
+    const list21p = isJacket21 ? [S.products.find(p => p.id === 36)] : S.products.filter(p => productInCat(p, "pant"));
     return (bn
       ? `সত্যি বলতে, <b>${isJacket21 ? "জ্যাকেটের" : "প্যান্টের"} পকেট কয়টা Demo বিবরণে লেখা নেই</b> — বানিয়ে বলতে চাই না। ${isJacket21 ? "জ্যাকেটে জিপার আছে, প্যাডেড কাপড়ের।" : "প্যান্টের কোমর size 30/32/34/36, স্ট্রেচ কটন।"}<br>`
       : `Honestly, <b>how many pockets ${isJacket21 ? "the jacket" : "the pants"} have is not listed in the demo description</b>.<br>`)
@@ -2836,7 +3062,7 @@ function aiReply(raw){
       && !/(দাম|price|how much|stock|স্টক|ধুলে|ধোয়ার)/.test(q)){
     const sw21 = S.products.find(p => p.id === 35);
     return bn
-      ? `<b>${esc(sw21.bn)}</b> তৈরি <b>${esc(productSpec(sw21).fabric)}</b> দিয়ে — শীতের জন্য গরম আর নরম, গোল গলা, Regular fit। সত্যি বলতে, কত ডিগ্রি ঠান্ডায় চলবে সেই তাপমাত্রার rating Demo বিবরণে লেখা নেই; সাধারণ শীতে একটা সোয়েটারেই চলে, বেশি ঠান্ডায় ভেতরে গেঞ্জি/শার্ট পরলে আরো গরম লাগবে। দাম <b>${money(sw21.price)}</b>, রং ${esc(sw21.colors.join(", "))}, size ${esc(sw21.sizes.join(", "))}, stock ${sw21.stock} পিস। আরো গরম চাইলে প্যাডেড শীতের জ্যাকেটও আছে ${money(2450)}-এ।`
+      ? `<b>${esc(sw21.bn)}</b> তৈরি <b>${esc(productSpec(sw21).fabric)}</b> দিয়ে — শীতের জন্য গরম আর নরম, গোল গলা, Regular fit। সত্যি বলতে, কত ডিগ্রি ঠান্ডায় চলবে সেই তাপমাত্রার rating Demo বিবরণে লেখা নেই; সাধারণ শীতে একটা সোয়েটারেই চলে, বেশি ঠান্ডায় ভেতরে গেঞ্জি/শার্ট পরলে আরো গরম লাগবে। দাম <b>${money(sw21.price)}</b>, রং ${esc(sw21.colors.join(", "))}, size ${esc(sw21.sizes.join(", "))}, stock ${sw21.stock} পিস। আরো গরম চাইলে প্যাডেড শীতের জ্যাকেটও আছে ${money((findP(36) || {}).price || 0)}-এ।`
       : `The <b>${esc(sw21.en)}</b> is made of <b>soft knit wool-mix (Demo)</b> — warm and soft for winter, round neck, regular fit. Honestly, no temperature rating is listed in the demo description. Price <b>${money(sw21.price)}</b>, sizes ${esc(sw21.sizes.join(", "))}, ${sw21.stock} pcs in stock.`;
   }
   // আত্মীয়দের দুই পণ্য একসঙ্গে মোট (বাবার পাঞ্জাবি + মায়ের শাড়ি — উপহার সাজেশন নয়, যোগফল)
@@ -2851,7 +3077,7 @@ function aiReply(raw){
       && /(কত|total|how much|পড়বে)/.test(q)
       && !/(কয়টা|কতটা|stock|স্টক)/.test(q)){
     const picks21 = cats21.slice(0, 2).map(c =>
-      [...S.products.filter(p => p.cat === c.id && p.stock > 0)].sort((a,b) => a.price - b.price)[0]);
+      [...S.products.filter(p => productInCat(p, c.id) && p.stock > 0)].sort((a,b) => a.price - b.price)[0]);
     if (picks21[0] && picks21[1]){
       const sum21 = picks21[0].price + picks21[1].price;
       return (bn
@@ -2875,7 +3101,7 @@ function aiReply(raw){
       perCat21[p.cat] = (perCat21[p.cat] || 0) + 1; listW21.push(p);
       if (listW21.length >= 4) break;
     }
-    const bridalMin21 = Math.min(...S.products.filter(p => p.cat === "bridal").map(p => p.price));
+    const bridalMin21 = Math.min(...S.products.filter(p => productInCat(p, "bridal")).map(p => p.price));
     if (!listW21.length) return bn
       ? `সত্যি বলতে, <b>${money(amt21)}-এর মধ্যে বিয়ের পোশাক এখন নেই</b> — ব্রাইডাল collection শুরুই ${money(bridalMin21)} থেকে। বাজেট একটু বাড়ালে সাজিয়ে দিচ্ছি, WELCOME10 coupon-এ ১০% ছাড়ও আছে।`
       : `Honestly, <b>no wedding outfits within ${money(amt21)}</b> right now — the bridal collection starts at ${money(bridalMin21)}.`;
@@ -2918,8 +3144,8 @@ function aiReply(raw){
   if (/(পাঞ্জাবি|panjabi)/.test(q) && /(পাইজামা|pajama)/.test(q)
       && /(সঙ্গে|সাথে|come with|included|সেট|আসে|থাকে)/.test(q)
       && !/(মোট|total|কত পড়বে|কত পরবে)/.test(q)){
-    const pj21 = [...S.products.filter(p => p.cat === "pajama" && p.stock > 0)].sort((a,b) => a.price - b.price);
-    const pan21 = [...S.products.filter(p => p.cat === "panjabi" && p.stock > 0)].sort((a,b) => a.price - b.price)[0];
+    const pj21 = [...S.products.filter(p => productInCat(p, "pajama") && p.stock > 0)].sort((a,b) => a.price - b.price);
+    const pan21 = [...S.products.filter(p => productInCat(p, "panjabi") && p.stock > 0)].sort((a,b) => a.price - b.price)[0];
     return (bn
       ? `সত্যি বলতে, <b>পাঞ্জাবির সঙ্গে পাইজামা সেট হিসেবে আসে না — পাইজামা আলাদা করে কিনতে হবে</b>। পাইজামা আছে ${money(pj21[0].price)} থেকে:<br>`
       : `Honestly, <b>the panjabi does not come with a pajama — it is sold separately</b>, from ${money(pj21[0].price)}:<br>`)
@@ -2951,7 +3177,7 @@ function aiReply(raw){
       || /\breorder\b/.test(q)) return (bn
     ? "হ্যাঁ, <b>আগের order-এর পণ্যগুলো আবার নেওয়া যাবে</b>। সবচেয়ে সহজ উপায়: <b>order নম্বর বা মোবাইল নম্বর দিয়ে Track page-এ</b> আগের order-টা খুলে দেখুন কোন কোন পণ্য ছিল, তারপর সেগুলো আবার cart-এ যোগ করে order করুন। অথবা কল/message-এ (01XXX-XXXXXX, Demo) আগের <b>order নম্বরটা বললেই</b> টিম একই পণ্য সাজিয়ে দেবে। সত্যি বলতে, দাম আর stock বর্তমান অনুযায়ীই হিসাব হবে — আগের দামে lock থাকে না।"
     : "Yes, <b>you can order the same items again</b>. Open your previous order on the Track page with your order ID or mobile number, add those items to the cart again, or call/message us (01XXX-XXXXXX, Demo) with the order ID. Honestly, current prices and stock will apply.")
-    + `<br><button class="mini-btn" onclick="toggleChat(false);go('track')">${t("track")} →</button>`;
+    + `<br><button class="mini-btn tap44" onclick="toggleChat(false);go('track')">${t("track")} →</button>`;
   // Exchange-এ charge/সময় (delivery-র সামনে ফ্রি, পরে charge নির্দিষ্ট নেই সৎ উত্তর)
   if (/(exchange|বদল)/.test(q)
       && /(charge|চার্জ|খরচ|কয়দিন|কতদিন|কত দিন|সময় লাগবে|how many days|how long)/.test(q)
@@ -2963,11 +3189,11 @@ function aiReply(raw){
     .find(c => q.includes(c));
   if (color21 && catHit && match.list.length !== 1
       && /(আছে|পাব|চাই|দাম|কত|show|available|have|নেব|কিনব)/.test(q)){
-    const poolC21 = S.products.filter(p => p.cat === catHit.id && p.stock > 0
+    const poolC21 = S.products.filter(p => productInCat(p, catHit.id) && p.stock > 0
       && ((p.colors || []).some(c => aiNorm(c).includes(aiNorm(color21))) || aiNorm(p.bn).includes(aiNorm(color21))));
     if (!poolC21.length){
-      const catColors21 = [...new Set(S.products.filter(p => p.cat === catHit.id).flatMap(p => p.colors || []))];
-      const alt21 = S.products.filter(p => p.cat !== catHit.id && p.stock > 0
+      const catColors21 = [...new Set(S.products.filter(p => productInCat(p, catHit.id)).flatMap(p => p.colors || []))];
+      const alt21 = S.products.filter(p => !productInCat(p, catHit.id) && p.stock > 0
         && ((p.colors || []).some(c => aiNorm(c).includes(aiNorm(color21))) || aiNorm(p.bn).includes(aiNorm(color21))))
         .sort((a,b) => b.sold - a.sold).slice(0, 3);
       return (bn
@@ -3002,7 +3228,7 @@ function aiReply(raw){
     return (bn
       ? "কোন পণ্যটার কথা বলছেন নামটা বললেই তার size ঠিকঠাক বলে দিচ্ছি। সাধারণভাবে: <b>মেয়েদের পোশাক S/M/L/XL</b>, <b>ছেলেদের পাঞ্জাবি/গেঞ্জি/হুডি S/M/L/XL/XXL</b>, <b>প্যান্টের কোমর 28/30/32/34/36</b>, আর <b>শাড়ি একটাই মাপ — ১২ হাত</b> (বহর ৪৬ ইঞ্চি)। 3XL নেই। বুকের মাপ বললে কোন size মানাবে বলে দিচ্ছি।"
       : "Tell me the product name for its exact sizes. In general: <b>women S/M/L/XL</b>, <b>men's panjabi/tee/hoodie S/M/L/XL/XXL</b>, <b>pant waist 28/30/32/34/36</b>, and <b>sarees are one size — 12 haat</b>. No 3XL.")
-      + `<br><button class="mini-btn" onclick="toggleChat(false);sizeGuide()">Size Guide →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);sizeGuide()">Size Guide →</button>`;
   }
   // --- নির্দিষ্ট উদ্দেশ্য আগে (সাধারণ দাম/address handler-এর আগে) ---
   // নির্দিষ্ট পণ্যের নাম ধরে stock/রং/size — নামে কটন/হলুদ/ঈদ/গরম থাকলেও
@@ -3011,15 +3237,15 @@ function aiReply(raw){
       && !/(শেষ|জানাবেন|জানাব|notify|restock|আবার আস)/.test(q)){
     const p19s = match.list[0];
     return bn
-      ? `<b>${esc(p19s.bn)}</b> — এখন <b>${p19s.stock} পিস</b> stock-এ আছে, দাম ${money(p19s.price)}। <button class="mini-btn" onclick="toggleChat(false);openProduct(${p19s.id})">${t("details")} →</button>`
-      : `<b>${esc(p19s.en)}</b> — <b>${p19s.stock} pcs</b> in stock, price ${money(p19s.price)}. <button class="mini-btn" onclick="toggleChat(false);openProduct(${p19s.id})">${t("details")} →</button>`;
+      ? `<b>${esc(p19s.bn)}</b> — এখন <b>${p19s.stock} পিস</b> stock-এ আছে, দাম ${money(p19s.price)}। <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p19s.id})">${t("details")} →</button>`
+      : `<b>${esc(p19s.en)}</b> — <b>${p19s.stock} pcs</b> in stock, price ${money(p19s.price)}. <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p19s.id})">${t("details")} →</button>`;
   }
   if (match.list.length === 1 && /(রং|কালার|color|colour)/.test(q)
       && /(কোন কোন|কী কী|কি কি|কোনগুলো|what|which)/.test(q)){
     const p19c = match.list[0];
     return bn
-      ? `<b>${esc(p19c.bn)}</b>-এর রং আছে: <b>${esc(p19c.colors.join(", "))}</b>। দাম ${money(p19c.price)}, stock ${p19c.stock} পিস। <button class="mini-btn" onclick="toggleChat(false);openProduct(${p19c.id})">${t("details")} →</button>`
-      : `<b>${esc(p19c.en)}</b> colours: <b>${esc(p19c.colors.map(colorName).join(", "))}</b>. Price ${money(p19c.price)}, ${p19c.stock} pcs in stock. <button class="mini-btn" onclick="toggleChat(false);openProduct(${p19c.id})">${t("details")} →</button>`;
+      ? `<b>${esc(p19c.bn)}</b>-এর রং আছে: <b>${esc(p19c.colors.join(", "))}</b>। দাম ${money(p19c.price)}, stock ${p19c.stock} পিস। <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p19c.id})">${t("details")} →</button>`
+      : `<b>${esc(p19c.en)}</b> colours: <b>${esc(p19c.colors.map(colorName).join(", "))}</b>. Price ${money(p19c.price)}, ${p19c.stock} pcs in stock. <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p19c.id})">${t("details")} →</button>`;
   }
   if (match.list.length === 1 && /(কোন কোন size|কী কী size|কি কি size|size গুলো|what sizes|which sizes)/.test(q)
       && !/(বুক|ইঞ্চি|উচ্চতা|ওজন|chest)/.test(q)){
@@ -3029,7 +3255,7 @@ function aiReply(raw){
       : `<b>${esc(p19z.en)}</b> sizes: <b>${esc((p19z.sizes || []).join(", "))}</b>. Price ${money(p19z.price)}, ${p19z.stock} pcs in stock.`;
   }
   // জেলার নামে delivery (ঢাকার বাইরের জেলা)
-  const districtHit = DISTRICTS.slice(1).find(d => q.includes(aiNorm(d)))
+  const districtHit = DISTRICTS.find(d => q.includes(aiNorm(d)))
     || (/চট্টগ্রাম|chattogram|chittagong/.test(q) ? "চট্টগ্রাম" : /সিলেট|sylhet/.test(q) ? "সিলেট"
       : /খুলনা|khulna/.test(q) ? "খুলনা" : /রাজশাহী|rajshahi/.test(q) ? "রাজশাহী"
       : /বরিশাল|barishal/.test(q) ? "বরিশাল" : /রংপুর|rangpur/.test(q) ? "রংপুর"
@@ -3058,7 +3284,7 @@ function aiReply(raw){
     ? `ঢাকার ভিতরে order confirm হওয়ার পর <b>১–২ দিনে</b> পাবেন। Delivery charge ${money(S.settings.deliveryIn)} (২টা+ পণ্যে ফ্রি)।`
     : `Inside Dhaka, delivery takes <b>1–2 days</b> after confirmation. Charge ${money(S.settings.deliveryIn)} (free on 2+ items).`;
   // --- Round 5 বিংশ fix: verify18-এর 6 fallback + আংশিক + একটা পণ্যের মোট ---
-  const list20 = arr => arr.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
+  const list20 = arr => arr.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
   const amt20 = (() => {
     const d = q.match(/(\d{3,6})/); if (d) return Number(d[1]);
     if (/(দেড়|দের) হাজার/.test(q)) return 1500;
@@ -3074,7 +3300,7 @@ function aiReply(raw){
       && /(বদল|change|ভুলে|মনে নেই|forgot|reset|কীভাবে|কিভাবে|how)/.test(q)) return (bn
     ? "চিন্তা নেই — এই Demo-তে <b>login-এ password-ই লাগে না</b>, তাই বদলানোরও কিছু নেই। যেকোনো নাম ও মোবাইল নম্বর দিলেই account page খুলবে, order করতেও account লাগে না। আসল দোকান চালু হলে password বদল/reset-এর ব্যবস্থা থাকবে।"
     : "No worry — in this demo <b>login needs no password</b>, so there is nothing to change. Any name and mobile number works, and ordering needs no account either.")
-    + `<br><button class="mini-btn" onclick="toggleChat(false);go('account')">${bn ? "Account page" : "Account page"} →</button>`;
+    + `<br><button class="mini-btn tap44" onclick="toggleChat(false);go('account')">${bn ? "Account page" : "Account page"} →</button>`;
   // Delivery ঠিকানা বদল (English-এ শব্দের ক্রম উল্টো হলেও — দোকানের ঠিকানা নয়)
   if (((/(ঠিকানা|address)/.test(q) && /(বদল|পরিবর্তন|change|ভুল|wrong)/.test(q))
         || /(change|বদলাতে|বদলাব).*(ঠিকানা|address)/.test(q))
@@ -3091,13 +3317,13 @@ function aiReply(raw){
       && /(শেষ|stock|স্টক|জানাবেন|জানাব|notify|restock|আবার আস|খবর)/.test(q)) return (bn
     ? "সত্যি বলতে, <b>wishlist-এ রাখা পণ্য শেষ হয়ে গেলে নিজে থেকে জানিয়ে দেওয়ার ব্যবস্থা এই Demo-তে এখনো নেই</b> — wishlist-টা আপনার browser-এই থাকে। তবে পণ্যটার page-এ গিয়ে <b>\"Stock এলে জানান\"</b> ঘরে মোবাইল নম্বর দিয়ে রাখলে stock আবার এলেই জানানো হবে। এখন wishlist-এ " + S.wishlist.length + "টা পণ্য আছে।"
     : "Honestly, <b>automatic alerts for wishlist items going out of stock are not in this demo yet</b>. Use the <b>\"notify when in stock\"</b> box on the product page with your mobile number instead. Your wishlist currently has " + S.wishlist.length + " item(s).")
-    + `<br><button class="mini-btn" onclick="toggleChat(false);go('wishlist')">${t("wishlist")} →</button>`;
+    + `<br><button class="mini-btn tap44" onclick="toggleChat(false);go('wishlist')">${t("wishlist")} →</button>`;
   // সেল কবে শুরু (Flash Sale এখন চলছে — পরের সেলের তারিখ বানানো হবে না)
   if (/(সেল|\bsale\b)/.test(q) && /(কবে|কখন|শুরু|start|when)/.test(q)
       && !/(শেষ|end|কতক্ষণ|চলবে)/.test(q)) return (bn
     ? "<b>সীমিত সময়ের অফার চলছে</b> — ছাড়ের পণ্য homepage-এ countdown-সহ দেখা যায় (countdown-টা Demo, প্রতিদিন রাত ১২টায় নতুন করে শুরু হয়)। পরের অফারের তারিখ বানিয়ে বলতে চাই না। অফার ছাড়াও <b>WELCOME10</b>-এ ১০% ছাড় আর ২টা+ পণ্যে delivery ফ্রি সব সময়ই আছে।"
     : "<b>Limited-time offers are live</b> — discounted items are on the homepage with a countdown (the countdown is a demo and restarts at midnight daily). WELCOME10 (10% off) and free delivery on 2+ items are always available.")
-    + `<br><button class="mini-btn" onclick="toggleChat(false);openOffer()">${bn ? "অফারের পণ্য দেখুন" : "See offer items"} →</button>`;
+    + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openOffer()">${bn ? "অফারের পণ্য দেখুন" : "See offer items"} →</button>`;
   // নতুন পণ্য কবে আসবে (তারিখ জানা নেই — এখনকার নতুনগুলো দেখানো)
   if (/(নতুন|new)/.test(q) && /(পণ্য|কালেকশন|collection|products|items|পোশাক)/.test(q)
       && /(কবে|কখন|আসবে|আসছে|when)/.test(q)
@@ -3141,7 +3367,7 @@ function aiReply(raw){
         : `Honestly, <b>whether the hood is detachable is not stated in the demo description</b>. The sage hoodie (${money(sage20.price)}) has a kangaroo pocket; the charcoal one (${money(char20.price)}) has a drawstring hood.`;
     }
     if (/বোতাম|button/.test(q) && /(পাঞ্জাবি|panjabi)/.test(q)){
-      const list = S.products.filter(p => p.cat === "panjabi");
+      const list = S.products.filter(p => productInCat(p, "panjabi"));
       return (bn
         ? "সত্যি বলতে, <b>পাঞ্জাবির বোতামের ধরন/রং Demo বিবরণে আলাদা করে লেখা নেই</b> — যা লেখা আছে তা হলো গলায় এমব্রয়ডারি কাজ আর কাপড়ের তথ্য। পাঞ্জাবি দুটো:<br>"
         : "Honestly, <b>button style is not listed in the demo description</b> — neck embroidery and fabric are. The two panjabis:<br>")
@@ -3151,7 +3377,7 @@ function aiReply(raw){
     }
     if (/পকেট|pocket/.test(q) && /(প্যান্ট|pant|জ্যাকেট|jacket)/.test(q)){
       const isJacket20 = /(জ্যাকেট|jacket)/.test(q);
-      const list = isJacket20 ? [byId20(36)] : S.products.filter(p => p.cat === "pant");
+      const list = isJacket20 ? [byId20(36)] : S.products.filter(p => productInCat(p, "pant"));
       return (bn
         ? `সত্যি বলতে, <b>${isJacket20 ? "জ্যাকেটের" : "প্যান্টের"} পকেট কয়টা/কেমন Demo বিবরণে লেখা নেই</b> — বানিয়ে বলতে চাই না। ${isJacket20 ? "জ্যাকেটে জিপার আছে, প্যাডেড কাপড়ের।" : "প্যান্টের কোমর size 30/32/34/36, স্ট্রেচ কটন।"}<br>`
         : `Honestly, <b>pocket details are not listed in the demo description</b>. ${isJacket20 ? "The jacket has a zipper and padded fabric." : "Waist sizes 30/32/34/36, stretch cotton."}<br>`)
@@ -3159,10 +3385,10 @@ function aiReply(raw){
         + (bn ? "<br>ছবিতে zoom করে দেখা যাবে, delivery-তে হাতে দেখে না মিললে ফেরত দেওয়া যাবে।" : "");
     }
     if (/হাতা|sleeve/.test(q) && /(কুর্তি|kurti|থ্রি|কামিজ)/.test(q)){
-      const list = S.products.filter(p => p.cat === "kurti").slice(0, 3);
+      const list = S.products.filter(p => productInCat(p, "kurti")).slice(0, 3);
       return (bn
-        ? "সত্যি বলতে, <b>কুর্তির হাতার লম্বা/ধরন Demo বিবরণে লেখা নেই</b> — কামিজের লম্বা সাধারণত ৪৪–৪৬ ইঞ্চি (থ্রি পিসে), size M/L/XL। কুর্তি কয়েকটা:<br>"
-        : "Honestly, <b>sleeve length/style is not listed in the demo description</b> — sizes M/L/XL. Some kurtis:<br>")
+        ? "সত্যি বলতে, <b>কুর্তির হাতার লম্বা/ধরন Demo বিবরণে লেখা নেই</b> — কামিজের লম্বা সাধারণত ৪৪–৪৬ ইঞ্চি (থ্রি পিসে), size S/M/L/XL। কুর্তি কয়েকটা:<br>"
+        : "Honestly, <b>sleeve length/style is not listed in the demo description</b> — sizes S/M/L/XL. Some kurtis:<br>")
         + list20(list)
         + (bn ? "<br>ছবিতে zoom করে হাতা দেখা যাবে; নির্দিষ্ট কুর্তির নাম বললে তার মাপ/কাপড় বলে দিচ্ছি।" : "");
     }
@@ -3179,15 +3405,15 @@ function aiReply(raw){
         : `Yes, the <b>${esc(pj20.en)}</b> (${money(pj20.price)}) has an <b>elastic waist with drawstring</b>. The navy one (${money(pj220.price)}) does not mention a drawstring in its description.`;
     }
     if (/(চেইন|জিপার|zip|zipper)/.test(q) && /(গাউন|gown)/.test(q)){
-      const list = S.products.filter(p => p.cat === "gown").slice(0, 3);
+      const list = S.products.filter(p => productInCat(p, "gown")).slice(0, 3);
       return (bn
-        ? "সত্যি বলতে, <b>গাউনে চেইন/জিপার আছে কিনা Demo বিবরণে লেখা নেই</b> — বানিয়ে বলতে চাই না। গাউনগুলো floor length, size M/L/XL। কয়েকটা:<br>"
+        ? "সত্যি বলতে, <b>গাউনে চেইন/জিপার আছে কিনা Demo বিবরণে লেখা নেই</b> — বানিয়ে বলতে চাই না। গাউনগুলো floor length, size S/M/L/XL। কয়েকটা:<br>"
         : "Honestly, <b>whether the gowns have a zip is not stated in the demo description</b>. Some gowns:<br>")
         + list20(list)
         + (bn ? "<br>ছবিতে zoom করে পেছনের অংশ দেখা যাবে; জিপারসহ পোশাক চাইলে শীতের জ্যাকেটে জিপার আছে।" : "");
     }
     if (/ইলাস্টিক|elastic/.test(q) && /(থ্রি|সালোয়ার|salwar|three)/.test(q)){
-      const list = S.products.filter(p => p.cat === "three").slice(0, 3);
+      const list = S.products.filter(p => productInCat(p, "three")).slice(0, 3);
       return (bn
         ? "সত্যি বলতে, <b>থ্রি পিসের সালোয়ারে ইলাস্টিক আছে কিনা Demo বিবরণে লেখা নেই</b> — থ্রি পিসে কামিজ + সালোয়ার + ওড়না থাকে, কামিজ লম্বা ৪৪–৪৬ ইঞ্চি, ওড়না ২.৫ গজ। ইলাস্টিক কোমর নিশ্চিতভাবে আছে ছেলেদের কটন পাইজামায়। থ্রি পিস কয়েকটা:<br>"
         : "Honestly, <b>elastic in the salwar is not stated in the demo description</b>. Some three pieces:<br>")
@@ -3241,7 +3467,7 @@ function aiReply(raw){
       && /(দেখান|দেখাও|কিছু|চাই|কিনব|নেব|show|কী|কি|ভালো|সাজেশন|suggest|উপহার|gift|জন্য)/.test(q)
       && !/(মোট|সব মিলিয়ে|total|বয়স|age)/.test(q)){
     let pool20 = S.products.filter(p => p.gender === relGender20 && p.stock > 0 && p.price <= amt20);
-    if (catHit){ const f = pool20.filter(p => p.cat === catHit.id); if (f.length) pool20 = f; }
+    if (catHit){ const f = pool20.filter(p => productInCat(p, catHit.id)); if (f.length) pool20 = f; }
     const who20 = relGender20 === "women" ? "মায়ের/মেয়েদের" : "বাবার/ছেলেদের";
     if (!pool20.length){
       const cheapest20 = S.products.filter(p => p.gender === relGender20 && p.stock > 0)
@@ -3269,7 +3495,7 @@ function aiReply(raw){
       && !relGender20 && !/(wrap|মোড়ক|মোরক|প্যাকেট|কার্ড|card|বার্তা)/.test(q)){
     let poolG20 = S.products.filter(p => p.stock > 0 && p.price <= amt20
       && !["pajama"].includes(p.cat));
-    if (catHit){ const f = poolG20.filter(p => p.cat === catHit.id); if (f.length) poolG20 = f; }
+    if (catHit){ const f = poolG20.filter(p => productInCat(p, catHit.id)); if (f.length) poolG20 = f; }
     if (!poolG20.length){
       const cheapestG20 = [...S.products].filter(p => p.stock > 0).sort((a,b) => a.price - b.price)[0];
       return bn
@@ -3293,19 +3519,19 @@ function aiReply(raw){
   if (/(রং|রঙ|color|colour|colors|colours)/.test(q) && catHit && match.list.length !== 1
       && /(কী কী|কি কি|কোন কোন|কোনগুলো|what|which|available|আছে|পাব|list|তালিকা)/.test(q)
       && !/(দাম|price|how much)/.test(q)){
-    const listC20 = S.products.filter(p => p.cat === catHit.id && p.stock > 0);
+    const listC20 = S.products.filter(p => productInCat(p, catHit.id) && p.stock > 0);
     const uniq20 = [...new Set(listC20.flatMap(p => p.colors || []))];
     return (bn
       ? `${esc(catHit.bn)}-তে রং পাবেন: <b>${esc(uniq20.join(", "))}</b>। পণ্য অনুযায়ী:<br>`
       : `${esc(catHit.en)} colours available: <b>${esc(uniq20.map(colorName).join(", "))}</b>. By product:<br>`)
-      + listC20.slice(0, 5).map(p => `• <b>${esc(pName(p))}</b> — ${esc((p.colors || []).map(colorName).join(", "))}, ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
+      + listC20.slice(0, 5).map(p => `• <b>${esc(pName(p))}</b> — ${esc((p.colors || []).map(colorName).join(", "))}, ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
   }
   // নির্দিষ্ট দামের উপরে পণ্য দেখান
   if (amt20 && /(উপরে|বেশি দাম|above|over|more than|থেকে বেশি)/.test(q)
       && /(দেখান|দেখাও|আছে|চাই|show|শাড়ি|শারি|পাঞ্জাবি|কুর্তি|থ্রি|গাউন|হুডি|পণ্য|পোশাক|saree|kurti|panjabi)/.test(q)
       && !/(মধ্যে|under|within)/.test(q)){
     let poolA20 = S.products.filter(p => p.stock > 0 && p.price > amt20);
-    if (catHit) poolA20 = poolA20.filter(p => p.cat === catHit.id);
+    if (catHit) poolA20 = poolA20.filter(p => productInCat(p, catHit.id));
     poolA20.sort((a,b) => a.price - b.price);
     if (!poolA20.length) return bn
       ? `সত্যি বলতে, <b>${money(amt20)}-এর উপরে ${catHit ? esc(catHit.bn) + " " : ""}পণ্য এখন নেই</b>। কম দামের মধ্যে দেখতে চাইলে বলুন, সাজিয়ে দিচ্ছি।`
@@ -3320,7 +3546,7 @@ function aiReply(raw){
       && /(দেখান|দেখাও|show|সাজিয়ে|সাজা|sort|তালিকা|list)/.test(q)){
     const desc20 = /(বেশি দাম থেকে|বেশি থেকে কম|high to low|দামি আগে)/.test(q);
     let poolS20 = S.products.filter(p => p.stock > 0);
-    if (catHit) poolS20 = poolS20.filter(p => p.cat === catHit.id);
+    if (catHit) poolS20 = poolS20.filter(p => productInCat(p, catHit.id));
     poolS20.sort((a,b) => desc20 ? b.price - a.price : a.price - b.price);
     return (bn
       ? `${catHit ? esc(catHit.bn) + " " : "পণ্য "}দাম অনুযায়ী সাজিয়ে দিলাম (${desc20 ? "বেশি থেকে কম" : "কম থেকে বেশি"}):<br>`
@@ -3348,7 +3574,7 @@ function aiReply(raw){
     return (bn
       ? `দামটা সবার জন্য একই রাখা হয়, দরদামে কমানো হয় না — তবে ছাড়ের ব্যবস্থা আছে: <b>WELCOME10</b> coupon-এ ১০% ছাড়${pB20 ? `, <b>${esc(pB20.bn)}</b> ${money(pB20.price)}-এর বদলে <b>${money(offB20)}</b> পড়বে` : ""}, EID15-এ ১৫% ছাড়, আর ২টা+ পণ্যে delivery ফ্রি।`
       : `Prices are the same for everyone and cannot be bargained down, but <b>WELCOME10</b> gives 10% off${pB20 ? ` — <b>${esc(pB20.en)}</b> becomes <b>${money(offB20)}</b>` : ""}, EID15 gives 15% off, and delivery is free on 2+ items.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "WELCOME10 চালু করুন" : "Apply WELCOME10"} →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "WELCOME10 চালু করুন" : "Apply WELCOME10"} →</button>`;
   }
   // একটা নির্দিষ্ট পণ্যের মোট (দাম + delivery charge যোগ করে)
   if (match.list.length === 1 && /(মোট|সব মিলিয়ে|total)/.test(q)
@@ -3362,7 +3588,7 @@ function aiReply(raw){
     return (bn
       ? `<b>${esc(pT20.bn)}</b> একটা নিলে দাম ${money(pT20.price)} + delivery charge ${inside20 ? money(S.settings.deliveryIn) + " (ঢাকায়)" : outside20 ? money(S.settings.deliveryOut) + " (ঢাকার বাইরে)" : money(S.settings.deliveryIn) + " (ঢাকায়) / " + money(S.settings.deliveryOut) + " (বাইরে)"} = <b>মোট ${inside20 ? money(totIn20) : outside20 ? money(totOut20) : money(totIn20) + " (ঢাকায়) / " + money(totOut20) + " (বাইরে)"}</b> পড়বে। ২টা+ পণ্য একসঙ্গে নিলে delivery সম্পূর্ণ ফ্রি, WELCOME10 coupon-এ আরো ১০% ছাড়।`
       : `One <b>${esc(pT20.en)}</b> is ${money(pT20.price)} + delivery ${inside20 ? money(S.settings.deliveryIn) + " (Dhaka)" : outside20 ? money(S.settings.deliveryOut) + " (outside Dhaka)" : money(S.settings.deliveryIn) + " (Dhaka) / " + money(S.settings.deliveryOut) + " (outside)"} = <b>total ${inside20 ? money(totIn20) : outside20 ? money(totOut20) : money(totIn20) + " (Dhaka) / " + money(totOut20) + " (outside)"}</b>. Delivery is free on 2+ items.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openProduct(${pT20.id})">${t("details")} →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${pT20.id})">${t("details")} →</button>`;
   }
   // --- Round 5 ঊনবিংশ fix: verify17-এর 1 fallback + আংশিক ---
   // ঢাকার বাইরে delivery হয় কিনা (English "deliver" শব্দেও — "delivery" নয় বলে আগে fallback যেত)
@@ -3426,7 +3652,7 @@ function aiReply(raw){
     return (bn
       ? `${age19 ? `${whoBn19} বয়স ${String(age19).replace(/\d/g, d => "০১২৩৪৫৬৭৮৯"[d])} হলে ` : `${whoBn19} জন্য `}<b>নরম কটনের ঢিলা পোশাকই সবচেয়ে আরামদায়ক</b> হবে — সত্যি বলতে, বয়স্কদের আলাদা category আমাদের নেই, তবে ${elderWho19 === "women" ? "থ্রি পিস আর হালকা কুর্তি" : "পাঞ্জাবি, পাইজামা আর হালকা গেঞ্জি"} পরতে সহজ, গায়ে ঘামে কম। আরামদায়ক কয়েকটা:<br>`
       : `${age19 ? `At age ${age19}, ` : ""}<b>soft, loose cotton</b> is the most comfortable for your ${elderWho19 === "women" ? "mother" : "father"} — honestly, we have no separate elderly category, but ${elderWho19 === "women" ? "three pieces and light kurtis" : "panjabi, pajama and light t-shirts"} are easy to wear. Comfortable picks:<br>`)
-      + list19.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+      + list19.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
       + (bn ? `<br>ঢিলা চাইলে এক size বড় নিন (${elderWho19 === "women" ? "XL পর্যন্ত" : "XXL পর্যন্ত"} আছে), রং হালকা নিলে গরমে আরাম বেশি। বাজেট বা পছন্দের রং বললে ঠিকমতো বেছে দিচ্ছি। ২টা+ পণ্যে delivery ফ্রি।`
             : `<br>Go one size up for a loose fit (${elderWho19 === "women" ? "up to XL" : "up to XXL"}); light colours feel cooler. Free delivery on 2+ items.`);
   }
@@ -3445,7 +3671,7 @@ function aiReply(raw){
       && !/(কতক্ষণ|কত সময়|কখন লাগবে|sms|এসএমএস)/.test(q)) return (bn
     ? "বোঝার উপায় তিনটা: <b>১)</b> order শেষ হলে screen-এ <b>order নম্বর</b> দেখা যাবে; <b>২)</b> আমাদের টিম order-এর মোবাইল নম্বরে <b>ফোন করে confirm</b> করবে (সকাল ৯টা – রাত ১০টার মধ্যে order হলে সেদিনই, রাতে হলে পরদিন সকালে) — ওই কলটা পেলেই বুঝবেন confirm হয়েছে; <b>৩)</b> website-এর <b>Track page</b>-এ order নম্বর বা মোবাইল নম্বর দিয়ে অবস্থা দেখা যাবে। কল না পেলে মোবাইলটা চালু রেখে একটু অপেক্ষা করুন, তবু না এলে order নম্বরসহ কল করুন: 01XXX-XXXXXX (Demo)। সত্যি বলতে, Demo-তে আসল SMS পাঠানোর ব্যবস্থা এখনো নেই।"
     : "Three ways to know: <b>1)</b> an <b>order ID</b> appears on screen after ordering; <b>2)</b> our team <b>calls your mobile to confirm</b> (same day for orders between 9 AM and 10 PM, next morning for night orders) — that call means it is confirmed; <b>3)</b> check the status on the <b>Track page</b> with your order ID or mobile number. Honestly, this demo does not send real SMS yet.")
-    + `<br><button class="mini-btn" onclick="toggleChat(false);go('track')">${t("track")} →</button>`;
+    + `<br><button class="mini-btn tap44" onclick="toggleChat(false);go('track')">${t("track")} →</button>`;
   // মোবাইল নম্বর ভুল হয়েছে/দিয়েছি (দোকানের নম্বর নয় — order-এর নম্বর ঠিক করা)
   if (/(মোবাইল|ফোন|নম্বর|mobile|phone|number)/.test(q) && /(ভুল|wrong|mistake|incorrect)/.test(q)
       && !/(আপনাদের|দোকানের|shop)/.test(q)
@@ -3456,17 +3682,17 @@ function aiReply(raw){
   if (/(থ্রি|three)/.test(q) && /(ওরনা|ওড়না|dupatta)/.test(q)
       && /(আছে|থাকে|সহ|included|include|পাব|হবে|তো|নাকি)/.test(q)
       && !/(গজ|লম্বা|মাপ|কয়|কুর্তি|kurti)/.test(q)){
-    const p = match.list.length === 1 && match.list[0].cat === "three" ? match.list[0] : null;
-    const list = p ? [p] : [...S.products.filter(x => x.cat === "three")].sort((a,b) => b.sold - a.sold).slice(0, 3);
+    const p = match.list.length === 1 && productInCat(match.list[0], "three") ? match.list[0] : null;
+    const list = p ? [p] : [...S.products.filter(x => productInCat(x, "three"))].sort((a,b) => b.sold - a.sold).slice(0, 3);
     return (bn
       ? `হ্যাঁ, <b>থ্রি পিসে ওড়না আছেই</b> — থ্রি পিস মানেই <b>কামিজ + সালোয়ার + ওড়না</b> তিনটাই একসঙ্গে, ready-made সেলাই করা সেট${p ? `। <b>${esc(p.bn)}</b>-তেও ওড়না থাকবে, দাম <b>${money(p.price)}</b>, stock ${p.stock} পিস` : ""}। ওড়না সাধারণত <b>২.৫ গজ</b> হয় (সব পণ্যের ওড়নার মাপ Demo data-তে আলাদা করে দেওয়া নেই)। কয়েকটা থ্রি পিস দামসহ:<br>`
       : `Yes, <b>a three piece includes a dupatta</b> — kameez + salwar + dupatta together, ready-made and stitched${p ? `. <b>${esc(p.en)}</b> includes one too, <b>${money(p.price)}</b>` : ""}. The dupatta is usually <b>2.5 yards</b>. A few three pieces:<br>`)
-      + list.map(x => `• <b>${esc(pName(x))}</b> — ${money(x.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${x.id})">${t("details")}</button>`).join("<br>")
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openShop('three')">${bn ? "সব থ্রি পিস দেখুন" : "See all three pieces"} →</button>`;
+      + list.map(x => `• <b>${esc(pName(x))}</b> — ${money(x.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${x.id})">${t("details")}</button>`).join("<br>")
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openShop('three')">${bn ? "সব থ্রি পিস দেখুন" : "See all three pieces"} →</button>`;
   }
   // কোন কোন size আছে (stock হিসাব নয় — size তালিকা, ধরন ধরে)
   if (/(what sizes|which sizes|sizes (are )?(available|do you have)|size (কী কী|কি কি|কোন কোন|তালিকা|list)|কোন কোন size|কী কী size|কি কি size|সাইজ (কী কী|কি কি|কোন কোন|তালিকা))/.test(q)){
-    const pool = catHit ? S.products.filter(p => p.cat === catHit.id && p.stock > 0)
+    const pool = catHit ? S.products.filter(p => productInCat(p, catHit.id) && p.stock > 0)
                         : S.products.filter(p => p.stock > 0);
     const counts = {};
     pool.forEach(p => (p.sizes || []).forEach(s => { counts[s] = (counts[s] || 0) + 1; }));
@@ -3474,12 +3700,12 @@ function aiReply(raw){
     const lines = order.filter(s => counts[s]).map(s => `<b>${s}</b> (${counts[s]}টা পণ্যে)`);
     if (catHit) return (bn
       ? `${esc(catHit.bn)}-এর size আছে: ${lines.join(", ")}।${catHit.id === "saree" ? " শাড়িতে M/L/XL হয় না, মাপ ১২ হাত।" : catHit.id === "pant" ? " এগুলো কোমরের মাপ (ইঞ্চি)।" : " 3XL size আমাদের সংগ্রহে নেই।"} বুকের মাপ${catHit.id === "pant" ? "/কোমরের মাপ" : ""} জানালে কোন size মানাবে বলে দিতে পারি। Product page-এ Size Guide-ও আছে।`
-      : `${esc(catHit.en)} sizes: ${lines.join(", ")}.${catHit.id === "saree" ? " Sarees are 12 haat, not M/L/XL." : catHit.id === "pant" ? " These are waist sizes in inches." : " Size S is not available."} Share your chest${catHit.id === "pant" ? "/waist" : ""} measurement and I can suggest a size.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);sizeGuide()">Size Guide →</button>`;
+      : `${esc(catHit.en)} sizes: ${lines.join(", ")}.${catHit.id === "saree" ? " Sarees are 12 haat, not M/L/XL." : catHit.id === "pant" ? " These are waist sizes in inches." : " 3XL is not available."} Share your chest${catHit.id === "pant" ? "/waist" : ""} measurement and I can suggest a size.`)
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);sizeGuide()">Size Guide →</button>`;
     return (bn
       ? `আমাদের size তালিকা ধরন ধরে এমন:<br>• <b>মেয়েদের পোশাক</b> (থ্রি পিস/কুর্তি/গাউন/ব্রাইডাল/সিল্ক): <b>S, M, L, XL</b> — ${counts["M"] || 0}টা পণ্যে<br>• <b>ছেলেদের পোশাক</b> (পাঞ্জাবি/গেঞ্জি/হুডি/পাইজামা/সোয়েটার/জ্যাকেট): <b>S, M, L, XL, XXL</b> — XXL আছে ${counts["XXL"] || 0}টা পণ্যে<br>• <b>প্যান্ট</b>: কোমর <b>28, 30, 32, 34, 36</b> ইঞ্চি<br>• <b>শাড়ি</b>: <b>১২ হাত</b> (M/L/XL হয় না)<br>সত্যি বলতে, <b>3XL size আমাদের সংগ্রহে নেই</b>। বুকের মাপ জানালে কোন size মানাবে বলে দিতে পারি।`
       : `Our sizes by type:<br>• <b>Women's wear</b> (three piece/kurti/gown/bridal/silk): <b>S, M, L, XL</b><br>• <b>Men's wear</b> (panjabi/t-shirt/hoodie/pajama/sweater/jacket): <b>S, M, L, XL, XXL</b> — XXL in ${counts["XXL"] || 0} products<br>• <b>Pants</b>: waist <b>28, 30, 32, 34, 36</b> inches<br>• <b>Sarees</b>: <b>12 haat</b> (no M/L/XL)<br>Honestly, <b>3XL is not available</b>. Share your chest measurement and I can suggest a size.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);sizeGuide()">Size Guide →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);sizeGuide()">Size Guide →</button>`;
   }
   // উচ্চতা/ওজন ধরে size পরামর্শ (শুধু উচ্চতা/ওজনে নিশ্চিত নয় — সৎভাবে, বুক/কোমর লাগবে)
   const heightM = q.match(/(\d)\s*(?:ফুট|feet|ft|')\s*(\d{1,2})?/)
@@ -3513,18 +3739,19 @@ function aiReply(raw){
       else if (totalInch >= 60){ suggest = "M/L"; suggestEn = "M/L"; }
       else { suggest = "M"; suggestEn = "M"; }
     }
-    const hoodieNote = /(হুডি|hoodie)/.test(q)
-      ? (bn ? " হুডির মধ্যে <b>সেজ সবুজ হুডিতে XXL আছে</b> (৳1,475), চারকোল হুডি XL পর্যন্ত (৳1,399)।"
-            : " Among hoodies, the <b>sage green hoodie has XXL</b> (৳1,475); the charcoal hoodie goes up to XL (৳1,399).") : "";
+    const sageH = findP(27), charH = findP(28);
+    const hoodieNote = /(হুডি|hoodie)/.test(q) && sageH && charH
+      ? (bn ? ` হুডির মধ্যে <b>সেজ সবুজ হুডিতে XXL আছে</b> (${money(sageH.price)}), চারকোল হুডি XL পর্যন্ত (${money(charH.price)})।`
+            : ` Among hoodies, the <b>sage green hoodie has XXL</b> (${money(sageH.price)}); the charcoal hoodie goes up to XL (${money(charH.price)}).`) : "";
     const panjabiNote = /(পাঞ্জাবি|panjabi)/.test(q)
-      ? (bn ? " পাঞ্জাবিতে M–XXL আছে, তবে পাঞ্জাবির লম্বা মাপ (ইঞ্চি) Demo data-তে আলাদা করে লেখা নেই।"
-            : " Panjabis come in M–XXL, though panjabi length in inches is not listed in this demo.") : "";
+      ? (bn ? " পাঞ্জাবিতে S–XXL আছে, তবে পাঞ্জাবির লম্বা মাপ (ইঞ্চি) Demo data-তে আলাদা করে লেখা নেই।"
+            : " Panjabis come in S–XXL, though panjabi length in inches is not listed in this demo.") : "";
     const who = [totalInch ? (bn ? `উচ্চতা ${feet} ফুট${inch ? " " + inch + " ইঞ্চি" : ""}` : `height ${feet} ft${inch ? " " + inch + " in" : ""}`) : "",
                  kg ? (bn ? `ওজন ${kg} কেজি` : `weight ${kg} kg`) : ""].filter(Boolean).join(", ");
     return (bn
-      ? `${who} হলে গড় গড়নে সাধারণত <b>${suggest} size</b> থেকে শুরু করা ভালো${kg && !totalInch ? " — তবে শুধু ওজনে size নিশ্চিত হয় না, উচ্চতা আর বুকের মাপের উপরও নির্ভর করে" : !kg ? " — তবে শুধু উচ্চতায় size নিশ্চিত হয় না, বুকের মাপের উপরও নির্ভর করে" : ""}।${hoodieNote}${panjabiNote} ঠিকমতো বলতে <b>বুকের মাপটা (ইঞ্চি)</b> জানান — বুক ৩৮ হলে M, ৪০–৪২ হলে L, ৪৩–৪৪ হলে XL, ৪৫–৪৬ হলে XXL মানায় (মেয়েদের পোশাক XL পর্যন্ত, ছেলেদের XXL পর্যন্ত; S/3XL নেই)। ঢিলা পছন্দ হলে এক size বড় নিন, size না মিললে ব্যবহার না করা পণ্য ৭ দিনে বদলে নেওয়া যাবে।`
-      : `At ${who}, an average build usually starts at <b>size ${suggestEn}</b>${kg && !totalInch ? " — but weight alone does not fix a size; height and chest matter too" : !kg ? " — but height alone does not fix a size; chest measurement matters too" : ""}.${hoodieNote}${panjabiNote} For an exact suggestion, share your <b>chest measurement (inches)</b> — 38 fits M, 40–42 L, 43–44 XL, 45–46 XXL (women up to XL, men up to XXL; no S/3XL). Go one size up for a loose fit; unused items can be exchanged within 7 days.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);sizeGuide()">Size Guide →</button>`;
+      ? `${who} হলে গড় গড়নে সাধারণত <b>${suggest} size</b> থেকে শুরু করা ভালো${kg && !totalInch ? " — তবে শুধু ওজনে size নিশ্চিত হয় না, উচ্চতা আর বুকের মাপের উপরও নির্ভর করে" : !kg ? " — তবে শুধু উচ্চতায় size নিশ্চিত হয় না, বুকের মাপের উপরও নির্ভর করে" : ""}।${hoodieNote}${panjabiNote} ঠিকমতো বলতে <b>বুকের মাপটা (ইঞ্চি)</b> জানান — শরীরের বুক ৩৬ হলে S, ৩৮ হলে M, ৪০ হলে L, ৪২ হলে XL, ৪৪ হলে XXL মানায় (মেয়েদের পোশাক S–XL, ছেলেদের S–XXL; 3XL নেই)। ঢিলা পছন্দ হলে এক size বড় নিন, size না মিললে ব্যবহার না করা পণ্য ৭ দিনে বদলে নেওয়া যাবে।`
+      : `At ${who}, an average build usually starts at <b>size ${suggestEn}</b>${kg && !totalInch ? " — but weight alone does not fix a size; height and chest matter too" : !kg ? " — but height alone does not fix a size; chest measurement matters too" : ""}.${hoodieNote}${panjabiNote} For an exact suggestion, share your <b>chest measurement (inches)</b> — body chest 36 fits S, 38 M, 40 L, 42 XL, 44 XXL (women S–XL, men S–XXL; no 3XL). Go one size up for a loose fit; unused items can be exchanged within 7 days.`)
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);sizeGuide()">Size Guide →</button>`;
   }
   // সম্পর্ক ধরে উপহার/অনুষ্ঠান/বাজেট সাজেশন (মায়ের ঈদ বাজেটে ছেলেদের পণ্য নয়)
   const relWomen = /(মায়ের|মাকে|মা-র|আম্মু|বোন|আপু|স্ত্রী|বউ|খালা|ফুপি|নানী|দাদী|শাশুড়ি)/.test(q)
@@ -3561,7 +3788,7 @@ function aiReply(raw){
     const colorWord = ["লাল","কালো","সাদা","সবুজ","নীল","মেরুন","গোলাপি","হলুদ","ক্রিম","নেভি","ধূসর","টিল","সোনালি","আকাশি"]
       .find(c => q.includes(c));
     let pool = S.products.filter(p => p.gender === gender && p.stock > 0);
-    if (catHit) pool = pool.filter(p => p.cat === catHit.id);
+    if (catHit) pool = pool.filter(p => productInCat(p, catHit.id));
     if (colorWord){
       const cp = pool.filter(p => aiNorm(p.bn).includes(colorWord)
         || (p.colors || []).some(c => aiNorm(c).includes(colorWord)));
@@ -3584,7 +3811,7 @@ function aiReply(raw){
     }
     for (const p of ranked){ if (list.length >= 4) break; if (!list.includes(p)) list.push(p); }
     if (!list.length){
-      const cheapest = [...S.products.filter(p => p.gender === gender && (!catHit || p.cat === catHit.id))]
+      const cheapest = [...S.products.filter(p => p.gender === gender && (!catHit || productInCat(p, catHit.id)))]
         .sort((a,b) => a.price - b.price)[0];
       return bn
         ? `সত্যি বলতে, <b>${amt ? money(amt) + " বাজেটে " : ""}${relBn} উপহার দেওয়ার মতো ${catHit ? esc(catHit.bn) + " " : ""}পণ্য এখন নেই</b>${cheapest ? ` — সবচেয়ে কম দামেরটা <b>${esc(cheapest.bn)}</b>, ${money(cheapest.price)}` : ""}। বাজেট একটু বাড়ালে বা অন্য ধরনের পোশাক দেখলে সাজিয়ে দিচ্ছি। WELCOME10 coupon-এ ১০% ছাড়ও আছে।`
@@ -3593,15 +3820,19 @@ function aiReply(raw){
     return (bn
       ? `${relBn} উপহার হিসেবে ${amt ? `<b>${money(amt)} বাজেটের মধ্যে</b> ` : ""}${catHit ? esc(catHit.bn) + "-এর মধ্যে " : ""}এগুলো সবচেয়ে মানানসই (${gender === "women" ? "মেয়েদের" : "ছেলেদের"} পোশাকই বেছে দিলাম):<br>`
       : `Best ${relEn ? relEn + " " : ""}gift picks ${amt ? `within <b>${money(amt)}</b> ` : ""}for your ${relWhoEn}${catHit ? " in " + esc(catHit.en) : ""}:<br>`)
-      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
-      + (bn ? `<br>Checkout-এ gift wrap বেছে শুভেচ্ছা বার্তা note-এ লিখে দিতে পারবেন, প্যাকেটে দাম লেখা থাকবে না।${catHit && catHit.id === "panjabi" ? " পাঞ্জাবির size M–XXL আছে — " + relWhoBn + " বুকের মাপ জানালে size-টাও বলে দিচ্ছি।" : ""} ২টা+ পণ্যে delivery ফ্রি, WELCOME10 coupon-এ ১০% ছাড়।`
-            : `<br>Gift wrap is available at checkout with a greeting note and no price on the packet.${catHit && catHit.id === "panjabi" ? " Panjabi sizes run M–XXL — share his chest measurement for a size suggestion." : ""} Free delivery on 2+ items, 10% off with WELCOME10.`);
+      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+      + (bn ? `<br>Checkout-এ gift wrap বেছে শুভেচ্ছা বার্তা note-এ লিখে দিতে পারবেন, প্যাকেটে দাম লেখা থাকবে না।${catHit && catHit.id === "panjabi" ? " পাঞ্জাবির size S–XXL আছে — " + relWhoBn + " বুকের মাপ জানালে size-টাও বলে দিচ্ছি।" : ""} ২টা+ পণ্যে delivery ফ্রি, WELCOME10 coupon-এ ১০% ছাড়।`
+            : `<br>Gift wrap is available at checkout with a greeting note and no price on the packet.${catHit && catHit.id === "panjabi" ? " Panjabi sizes run S–XXL — share his chest measurement for a size suggestion." : ""} Free delivery on 2+ items, 10% off with WELCOME10.`);
   }
   // --- Round 5 সপ্তদশ fix: verify15-এর 3 fallback + বৈশিষ্ট্য/পরিমাণ/আংশিক ---
   // ঘামের দাগ (গ্যারান্টি বানানো নয় — কাপড়/ধোয়ার সৎ উত্তর)
-  if (/ঘাম|\bsweat\b|sweaty/.test(q)) return bn
-    ? "ঘামের দাগ নিয়ে সত্যি বলতে, <b>কোনো পোশাকেই ঘামের দাগ একদম পড়বে না — এমন গ্যারান্টি Demo তথ্যে নেই</b>। তবে আমাদের বেশিরভাগ পোশাক কটন/কটন-মিক্স, ঘাম শোষণ করে বলে দাগ কম বোঝা যায়, আর হালকা রঙে (সাদা/ক্রিম/হালকা সবুজ) দাগ সবচেয়ে কম চোখে পড়ে। পরার পর ঠান্ডা পানিতে হালকা detergent-এ ধুয়ে ছায়ায় শুকালে সাধারণত দাগ থাকে না; ঘামে ভিজিয়ে অনেকক্ষণ ফেলে রাখলে দাগ বসতে পারে। গরমের জন্য হালকা কটন গেঞ্জি (৳590 থেকে) আর হালকা কুর্তি (৳1,225 থেকে) আছে।"
-    : "Honestly, <b>no garment comes with a guarantee against sweat stains</b> in this demo. Most of our clothes are cotton or cotton-mix, which absorbs sweat, and stains show least on light colours (white/cream/light green). Wash in cold water with mild detergent after wearing and dry in shade; leaving sweat-soaked clothes unwashed can set stains. Light summer cotton t-shirts start at ৳590.";
+  if (/ঘাম|\bsweat\b|sweaty/.test(q)){
+    const teeMin = Math.min(...S.products.filter(p => productInCat(p, "tshirt")).map(p => p.price));
+    const kurtiMin = Math.min(...S.products.filter(p => productInCat(p, "kurti")).map(p => p.price));
+    return bn
+    ? `ঘামের দাগ নিয়ে সত্যি বলতে, <b>কোনো পোশাকেই ঘামের দাগ একদম পড়বে না — এমন গ্যারান্টি Demo তথ্যে নেই</b>। তবে আমাদের বেশিরভাগ পোশাক কটন/কটন-মিক্স, ঘাম শোষণ করে বলে দাগ কম বোঝা যায়, আর হালকা রঙে (সাদা/ক্রিম/হালকা সবুজ) দাগ সবচেয়ে কম চোখে পড়ে। পরার পর ঠান্ডা পানিতে হালকা detergent-এ ধুয়ে ছায়ায় শুকালে সাধারণত দাগ থাকে না; ঘামে ভিজিয়ে অনেকক্ষণ ফেলে রাখলে দাগ বসতে পারে। গরমের জন্য হালকা কটন গেঞ্জি (${money(teeMin)} থেকে) আর হালকা কুর্তি (${money(kurtiMin)} থেকে) আছে।`
+    : `Honestly, <b>no garment comes with a guarantee against sweat stains</b> in this demo. Most of our clothes are cotton or cotton-mix, which absorbs sweat, and stains show least on light colours (white/cream/light green). Wash in cold water with mild detergent after wearing and dry in shade; leaving sweat-soaked clothes unwashed can set stains. Light summer cotton t-shirts start at ${money(teeMin)}, light kurtis at ${money(kurtiMin)}.`;
+  }
   // ছবিসহ review (form-এ ছবি upload নেই — সৎ উত্তর, লেখা review আছে)
   if (/(ছবিসহ|ছবি সহ|ছবি দিয়ে|photo)/.test(q) && /(review|রিভিউ)/.test(q)) return bn
     ? "সত্যি বলতে, <b>ছবিসহ রিভিউ (review) দেওয়ার ব্যবস্থা এখন website-এ নেই</b> — product page-এর review form-এ নাম, star আর লেখা অভিজ্ঞতা দেওয়া যায়, ছবি upload-এর ঘর নেই। চাইলে পণ্য হাতে পেয়ে ছবি তুলে WhatsApp-এ পাঠাতে পারেন (01XXX-XXXXXX, Demo), টিম দেখে নেবে। লেখা review দিলে সেটা product page-এই দেখা যাবে।"
@@ -3620,23 +3851,23 @@ function aiReply(raw){
     : "Honestly, <b>we do not send photos of your packed order</b> in this demo. Track its status on the Track page with your order ID or mobile number, and see product photos (with zoom) in the gallery on the product page — check the item against the photo at delivery before paying.";
   // ভাড়া (ভাড়া দেওয়া হয় না — শুধু বিক্রি, স্পষ্ট উত্তর)
   if (/(ভারা|ভাড়া|rent|rental)/.test(q) && (catHit || match.list.length || /(পোশাক|শাড়ি|শারি|লেহেঙ্গা|ব্রাইডাল|গাউন|পাঞ্জাবি|কুর্তি|থ্রি|হুডি|dress|outfit)/.test(q))){
-    const list = S.products.filter(p => p.cat === "bridal").sort((a,b) => a.price - b.price).slice(0, 3);
+    const list = S.products.filter(p => productInCat(p, "bridal")).sort((a,b) => a.price - b.price).slice(0, 3);
     return (bn ? "স্পষ্ট করে বলছি — <b>আমরা পোশাক ভাড়া দিই না, শুধু বিক্রি করি</b>। তাই লেহেঙ্গা/ব্রাইডাল পোশাকও কিনেই নিতে হবে। ব্রাইডাল collection-এর কয়েকটা দামসহ:<br>"
                : "To be clear — <b>we do not rent clothes, we only sell them</b>, including bridal outfits. Some bridal prices:<br>")
-      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
       + (bn ? "<br>ক্যাশ অন ডেলিভারিতে পণ্য দেখে টাকা দিতে পারবেন, WELCOME10 coupon-এ ১০% ছাড়ও আছে।"
             : "<br>Pay cash on delivery after checking, with 10% off using WELCOME10.");
   }
   // থ্রি পিস/পোশাক সেলাই করা নাকি শুধু কাপড় (ready-made সেলাই করা)
   if (/(সেলাই করা|সেলাই করানো|ready|রেডি|থান কাপড়|শুধু কাপড়)/.test(q) && (catHit || /(থ্রি|কুর্তি|পাঞ্জাবি|পোশাক|জামা)/.test(q))) return bn
-    ? "আমাদের পোশাক <b>ready-made, সেলাই করাই থাকে</b> — শুধু থান কাপড় নয়, আলাদা করে সেলাই করাতে হবে না। থ্রি পিসে কামিজ+সালোয়ার+ওড়না তিনটাই সেলাই করা সেট হিসেবে আসে, শুধু নিজের size-টা (M/L/XL) বেছে order করলেই হবে। শাড়ির সঙ্গে blouse piece থাকে, সেটা নিজের মাপে সেলাই করিয়ে নিতে হয়।"
-    : "Our clothes are <b>ready-made and already stitched</b> — not loose fabric. A three piece comes as a stitched kamiz+salwar+dupatta set; just pick your size (M/L/XL). Sarees include a blouse piece to stitch to your own measurement.";
+    ? "আমাদের পোশাক <b>ready-made, সেলাই করাই থাকে</b> — শুধু থান কাপড় নয়, আলাদা করে সেলাই করাতে হবে না। থ্রি পিসে কামিজ+সালোয়ার+ওড়না তিনটাই সেলাই করা সেট হিসেবে আসে, শুধু নিজের size-টা (S/M/L/XL) বেছে order করলেই হবে। শাড়ির সঙ্গে blouse piece থাকে, সেটা নিজের মাপে সেলাই করিয়ে নিতে হয়।"
+    : "Our clothes are <b>ready-made and already stitched</b> — not loose fabric. A three piece comes as a stitched kamiz+salwar+dupatta set; just pick your size (S/M/L/XL). Sarees include a blouse piece to stitch to your own measurement.";
   // পণ্যের বৈশিষ্ট্য: পাঞ্জাবির গলার কাজ
-  if (/গলা/.test(q) && (catHit && catHit.id === "panjabi" || match.list.some(p => p.cat === "panjabi") || /পাঞ্জাবি/.test(q))){
-    const list = S.products.filter(p => p.cat === "panjabi");
+  if (/গলা/.test(q) && (catHit && catHit.id === "panjabi" || match.list.some(p => productInCat(p, "panjabi")) || /পাঞ্জাবি/.test(q))){
+    const list = S.products.filter(p => productInCat(p, "panjabi"));
     return (bn ? "পাঞ্জাবির গলার কাজের কথা বললে — <b>আইভরি সোনালি এমব্রয়ডারি পাঞ্জাবিতে</b> গলায় সোনালি এমব্রয়ডারি কাজ আছে, আর <b>গাঢ় সবুজ প্রিমিয়াম পাঞ্জাবির</b> বিবরণেও গলায় এমব্রয়ডারি কাজের কথা লেখা আছে (Demo তথ্য)। দুটোই প্রিমিয়াম কটন, Regular fit:<br>"
                : "About the neck work — the <b>ivory gold-embroidery panjabi</b> has gold embroidery at the neck, and the <b>deep green premium panjabi</b> also lists neck embroidery (demo details). Both are premium cotton, regular fit:<br>")
-      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} (stock ${p.stock} পিস) <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
+      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} (stock ${p.stock} পিস) <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
   }
   // পণ্যের বৈশিষ্ট্য: শাড়ির বহর/প্রস্থ
   if (/(বহর|প্রস্থ|চওরা|চওড়া|width)/.test(q) && (catHit && catHit.id === "saree" || /শাড়ি|শারি|saree/.test(q))) return bn
@@ -3647,71 +3878,73 @@ function aiReply(raw){
     const p = S.products.find(x => x.id === 36);
     return (bn ? `হ্যাঁ, <b>${esc(p.bn)}</b>-এ <b>জিপারসহ</b> বলে বিবরণে লেখা আছে — প্যাডেড জ্যাকেট কাপড়, Regular fit, দাম <b>${money(p.price)}</b>, stock ${p.stock} পিস।`
                : `Yes, the <b>${esc(p.en)}</b> is listed <b>with a zipper</b> — padded jacket fabric, regular fit, <b>${money(p.price)}</b>.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>`;
   }
   if (/(চেইন|জিপার|zipper|zip)/.test(q) && (catHit && catHit.id === "hoodie" || /হুডি|hoodie/.test(q))){
-    const list = S.products.filter(p => p.cat === "hoodie");
-    return (bn ? "সত্যি বলতে, <b>হুডিতে চেইন/জিপার আছে বলে Demo বিবরণে লেখা নেই</b> — সেজ হুডিতে ক্যাঙ্গারু পকেট আর চারকোল হুডিতে হুডে ড্রস্ট্রিংয়ের কথা লেখা আছে, দুটোই মাথা গলিয়ে পরার (pullover) ধরনের। জিপারসহ গরম পোশাক চাইলে শীতের জ্যাকেটটা দেখতে পারেন (৳2,475)।<br>"
-               : "Honestly, <b>the demo details do not mention a chain/zipper on the hoodies</b> — the sage hoodie lists a kangaroo pocket and the charcoal one a drawstring hood; both are pullover style. For a zipper, see the winter jacket (৳2,475).<br>")
-      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
+    const list = S.products.filter(p => productInCat(p, "hoodie"));
+    const jacketP = findP(36);
+    return (bn ? `সত্যি বলতে, <b>হুডিতে চেইন/জিপার আছে বলে Demo বিবরণে লেখা নেই</b> — সেজ হুডিতে ক্যাঙ্গারু পকেট আর চারকোল হুডিতে হুডে ড্রস্ট্রিংয়ের কথা লেখা আছে, দুটোই মাথা গলিয়ে পরার (pullover) ধরনের। জিপারসহ গরম পোশাক চাইলে শীতের জ্যাকেটটা দেখতে পারেন (${jacketP ? money(jacketP.price) : ""})।<br>`
+               : `Honestly, <b>the demo details do not mention a chain/zipper on the hoodies</b> — the sage hoodie lists a kangaroo pocket and the charcoal one a drawstring hood; both are pullover style. For a zipper, see the winter jacket (${jacketP ? money(jacketP.price) : ""}).<br>`)
+      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
   }
   // পণ্যের বৈশিষ্ট্য: প্যান্টে বেল্ট (বেল্ট আলাদা বিক্রি নয় — প্যান্টের সঙ্গে আসে না)
   if (/(বেল্ট|belt)/.test(q) && (catHit && catHit.id === "pant" || /প্যান্ট|pant/.test(q))){
-    const list = S.products.filter(p => p.cat === "pant");
+    const list = S.products.filter(p => productInCat(p, "pant"));
     return (bn ? "সত্যি বলতে, <b>প্যান্টের সঙ্গে বেল্ট দেওয়া হয় না</b>, আর আলাদা বেল্টও আমাদের সংগ্রহে নেই — Nejjo Fashion-এ শুধু পোশাক বিক্রি হয়। প্যান্ট দুটোর কোমর size 30/32/34/36, ঠিক কোমরেরটা নিলে বেল্ট ছাড়াই বসবে:<br>"
                : "Honestly, <b>a belt is not included with the pants</b>, and belts are not sold separately — we sell clothing only. Both pants come in waist 30/32/34/36:<br>")
-      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
+      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
   }
   // লেগিংস (আলাদা লেগিংস সংগ্রহে নেই)
   if (/লেগিংস|leggings/.test(q)){
-    const list = S.products.filter(p => p.cat === "kurti").sort((a,b) => a.price - b.price).slice(0, 3);
+    const list = S.products.filter(p => productInCat(p, "kurti")).sort((a,b) => a.price - b.price).slice(0, 3);
     return (bn ? "সত্যি বলতে, <b>আলাদা লেগিংস আমাদের সংগ্রহে এখন নেই</b>, কুর্তির সঙ্গেও লেগিংস সেট হিসেবে আসে না। কুর্তির সঙ্গে পরার জন্য সালোয়ারসহ থ্রি পিস নিতে পারেন, অথবা শুধু কুর্তি:<br>"
                : "Honestly, <b>leggings are not in our collection yet</b> and do not come as a set with kurtis. A three piece includes a salwar, or see kurtis on their own:<br>")
-      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
+      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
   }
   // গাউন পার্টিতে / কুর্তি অফিসে পরা যাবে কিনা
   if (catHit && catHit.id === "gown" && /(পার্টি|party|অনুষ্ঠান|দাওয়াত)/.test(q)
       && !(match.list.length === 1 && /(দাম|price|how much|stock|স্টক|কত টাকা)/.test(q))){
-    const list = S.products.filter(p => p.cat === "gown").sort((a,b) => b.sold - a.sold).slice(0, 3);
+    const list = S.products.filter(p => productInCat(p, "gown")).sort((a,b) => b.sold - a.sold).slice(0, 3);
     return (bn ? "হ্যাঁ, গাউন পার্টি/অনুষ্ঠানের জন্যই — লম্বা ঝুল আর সুন্দর fall, বিশেষ দিনে চোখে পড়বে। টিল সবুজটা তো নামেই <b>পার্টি গাউন</b>:<br>"
                : "Yes, gowns are made for parties and occasions — long length with a beautiful fall. The teal one is literally a <b>party gown</b>:<br>")
-      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
+      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
   }
   if (catHit && catHit.id === "kurti" && /(অফিস|office|ক্লাস|class|কাজে)/.test(q)
       && !(match.list.length === 1 && /(দাম|price|how much|stock|স্টক|কত টাকা)/.test(q))){
-    const list = S.products.filter(p => p.cat === "kurti").sort((a,b) => a.price - b.price).slice(0, 3);
+    const list = S.products.filter(p => productInCat(p, "kurti")).sort((a,b) => a.price - b.price).slice(0, 3);
     return (bn ? "হ্যাঁ, কুর্তি অফিসে পরার জন্য খুবই মানানসই — হালকা কটন, আরামদায়ক, সারাদিন পরে থাকা যায়। অফিসের জন্য হালকা রঙেরগুলো আগে দেখুন:<br>"
                : "Yes, kurtis work very well for the office — light cotton and comfortable all day. Lighter colours first:<br>")
-      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
+      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
   }
   // পাইজামা বাইরে পরে যাওয়া
   if (catHit && catHit.id === "pajama" && /(বাইরে|বাইরের|রাস্তা|বাজার|outside)/.test(q)){
-    const list = S.products.filter(p => p.cat === "pajama");
-    return (bn ? "পাইজামা মূলত <b>বাসায় আরামের জন্য</b> — নরম কটন, elastic কোমর। কাছাকাছি বাইরে (বাজার/হাঁটতে) পরে যাওয়া যাবে, তবে অফিস/দাওয়াতের মতো জায়গায় প্যান্টই মানাবে (চিনো ৳1,275, ফরমাল ৳1,190)। পাইজামা দুটো:<br>"
-               : "Pajamas are mainly <b>for comfort at home</b> — soft cotton, elastic waist. Fine for nearby errands, but pants suit office/invitations better (chino ৳1,275, formal ৳1,190). The pajamas:<br>")
-      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
+    const list = S.products.filter(p => productInCat(p, "pajama"));
+    const chinoP = findP(29), formalP = findP(30);
+    return (bn ? `পাইজামা মূলত <b>বাসায় আরামের জন্য</b> — নরম কটন, elastic কোমর। কাছাকাছি বাইরে (বাজার/হাঁটতে) পরে যাওয়া যাবে, তবে অফিস/দাওয়াতের মতো জায়গায় প্যান্টই মানাবে (চিনো ${chinoP ? money(chinoP.price) : ""}, ফরমাল ${formalP ? money(formalP.price) : ""})। পাইজামা দুটো:<br>`
+               : `Pajamas are mainly <b>for comfort at home</b> — soft cotton, elastic waist. Fine for nearby errands, but pants suit office/invitations better (chino ${chinoP ? money(chinoP.price) : ""}, formal ${formalP ? money(formalP.price) : ""}). The pajamas:<br>`)
+      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
   }
   // সোয়েটার ধুলে বড়/ঢিলা হয়ে যাওয়া
   if (/সোয়েটার|sweater/.test(q) && /(ধুলে|ধোয়ার|ধুয়ে|wash)/.test(q) && /(বর|বড়|ঢিলা|লম্বা|stretch|টান)/.test(q)){
     const p = S.products.find(x => x.id === 35);
     return (bn ? `নিট সোয়েটার <b>গরম পানিতে ধুলে বা ঝুলিয়ে শুকালে ঢিলা/বড় হয়ে যেতে পারে</b> — এটা নিট কাপড়ের সাধারণ ধর্ম। ঠান্ডা পানিতে হালকা detergent-এ হাতে আলতো করে ধুয়ে, পানি ঝরিয়ে সমান করে (flat) ছায়ায় শুকালে মাপ ঠিক থাকবে। সত্যি বলতে, মাপ একদম বদলাবে না এমন গ্যারান্টি Demo তথ্যে নেই। <b>${esc(p.bn)}</b> — ${money(p.price)}।`
                : `A knit sweater <b>can stretch if washed in hot water or hung to dry</b> — that is normal for knit fabric. Hand-wash gently in cold water with mild detergent and dry flat in shade to keep the shape. Honestly, there is no no-stretch guarantee in this demo. <b>${esc(p.en)}</b> — ${money(p.price)}.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>`;
   }
   // জ্যাকেটে পানি ঢোকা / waterproof
   if (/জ্যাকেট|jacket/.test(q) && /(পানি|waterproof|বৃষ্টি|ভিজ)/.test(q)){
     const p = S.products.find(x => x.id === 36);
     return (bn ? `সত্যি বলতে, <b>${esc(p.bn)}</b>-কে <b>waterproof বলে Demo বিবরণে লেখা নেই</b> — এটা প্যাডেড জ্যাকেট কাপড়ের, শীত আটকানোর জন্য। হালকা বৃষ্টি/কুয়াশায় চলবে, কিন্তু ভারী বৃষ্টিতে অনেকক্ষণ ভিজলে পানি ঢুকতে পারে। দাম <b>${money(p.price)}</b>, জিপারসহ, stock ${p.stock} পিস।`
                : `Honestly, the <b>${esc(p.en)}</b> is <b>not listed as waterproof</b> in the demo details — it is padded jacket fabric for warmth. Light rain or fog is fine, but heavy rain for long can soak through. <b>${money(p.price)}</b>, with zipper.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>`;
   }
   // গরমে থ্রি পিসে আরাম
   if (catHit && catHit.id === "three" && /(গরমে|গরমের|গরম)/.test(q) && /(আরাম|পরতে|পরব|হবে|চলবে)/.test(q)){
     const p = S.products.find(x => x.id === 18), k = S.products.find(x => x.id === 37);
     return (bn ? `গরমে থ্রি পিস পরা যাবে, তবে কাপড় বুঝে নিন — <b>${esc(p.bn)}</b> কটন বলে গরমে তুলনামূলক আরামদায়ক (${money(p.price)})। জর্জেট-মিক্সেরগুলো গরমে একটু ভারী লাগতে পারে। খুব গরমের দিনের জন্য <b>${esc(k.bn)}</b> (${money(k.price)}) আরো হালকা।`
                : `Three pieces work in summer if you pick the fabric — the <b>${esc(p.en)}</b> is cotton, so comparatively comfortable (${money(p.price)}). Georgette-mix ones can feel heavier in heat. For very hot days the <b>${esc(k.en)}</b> (${money(k.price)}) is lighter.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>
-         <button class="mini-btn" onclick="toggleChat(false);openProduct(${k.id})">${t("details")} →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>
+         <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${k.id})">${t("details")} →</button>`;
   }
   // রঙিন আর সাদা পোশাক একসঙ্গে ধোয়া
   if (/সাদা|white/.test(q) && /(ধোয়া|ধুতে|ধুয়ে|wash)/.test(q) && /(রঙিন|রঙের|অন্য রং|একসঙ্গে|একসাথে|together)/.test(q)) return bn
@@ -3719,17 +3952,17 @@ function aiReply(raw){
     : "No, <b>do not wash coloured clothes together with white ones</b> — colour can transfer onto the white fabric, especially in the first few washes. Wash whites and colours separately in cold water with mild detergent and dry in shade.";
   // শীতে শাড়ির সঙ্গে কী পরা যায়
   if (/শীত|winter/.test(q) && /শাড়ি|শারি|saree/.test(q) && /(সঙ্গে|সাথে|কী পরব|কি পরব|কী পরা|কি পরা|উপরে)/.test(q)){
-    const list = S.products.filter(p => p.cat === "saree").sort((a,b) => a.price - b.price);
+    const list = S.products.filter(p => productInCat(p, "saree")).sort((a,b) => a.price - b.price);
     return (bn ? "শীতে শাড়ির উপরে সাধারণত <b>শাল, হালকা সোয়েটার বা জ্যাকেট</b> পরা হয়। সত্যি বলতে, আমাদের শীতের collection-এ এখন ছেলেদের হুডি/সোয়েটার/জ্যাকেট আছে, <b>মেয়েদের শাল আলাদা করে সংগ্রহে নেই</b>। শাড়ি তিনটা দামসহ:<br>"
                : "In winter people usually wear a <b>shawl, light sweater or jacket</b> over a saree. Honestly, our winter collection currently has men's hoodies/sweaters/jackets and <b>no women's shawl yet</b>. The sarees:<br>")
-      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
+      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
   }
   // বিয়েতে পাঞ্জাবির রং সাজেশন
   if (/বিয়ে|বিয়ের|wedding/.test(q) && /পাঞ্জাবি|panjabi/.test(q) && /(রং|রঙ|কোনটা|কোন|ভালো|মানাবে)/.test(q)){
-    const list = S.products.filter(p => p.cat === "panjabi");
+    const list = S.products.filter(p => productInCat(p, "panjabi"));
     return (bn ? "বিয়েতে পাঞ্জাবির রং হিসেবে <b>আইভরি/সাদা সোনালি কাজেরটা</b> সবচেয়ে মানানসই — ছবিতেও সুন্দর আসে। গাঢ় রং পছন্দ হলে <b>গাঢ় সবুজটাও</b> বিয়ের সাজে ভালো লাগবে:<br>"
                : "For a wedding, the <b>ivory/white panjabi with gold work</b> suits best and photographs well. If you prefer a deep colour, the <b>deep green</b> also works:<br>")
-      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} (রং: ${esc(p.colors.join(", "))}) <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
+      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} (রং: ${esc(p.colors.join(", "))}) <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
   }
   // এক category / নির্দিষ্ট পণ্য পরিমাণসহ মোট (চারটা গেঞ্জি নিলে কত পড়বে)
   const qtyTotalM = q.match(/(এক|দুই|দু|তিন|চার|পাঁচ|ছয়|সাত|আট|নয়|দশ|\d+)\s*(টা|টি|পিস)/);
@@ -3747,12 +3980,12 @@ function aiReply(raw){
         const p = match.list[0];
         return (bn ? `<b>${esc(p.bn)}</b> ${qty}টা নিলে পড়বে ${money(p.price)} × ${qty} = <b>মোট ${money(p.price * qty)}</b>${delFree ? ", আর ২টা+ পণ্য বলে <b>delivery সম্পূর্ণ ফ্রি</b>" : `, delivery ঢাকায় ${money(S.settings.deliveryIn)} / বাইরে ${money(S.settings.deliveryOut)} আলাদা`}। WELCOME10 coupon-এ আরো ১০% ছাড় পাবেন।`
                    : `${qty}× <b>${esc(p.en)}</b> = ${money(p.price)} × ${qty} = <b>total ${money(p.price * qty)}</b>${delFree ? ", with <b>free delivery</b> (2+ items)" : ""}. WELCOME10 gives another 10% off.`)
-          + `<br><button class="mini-btn" onclick="toggleChat(false);orderNow(${p.id})">${t("orderNow")}</button>`;
+          + `<br><button class="mini-btn tap44" onclick="toggleChat(false);orderNow(${p.id})">${t("orderNow")}</button>`;
       }
-      const list = S.products.filter(p => p.cat === catHit.id && p.stock > 0).sort((a,b) => a.price - b.price);
+      const list = S.products.filter(p => productInCat(p, catHit.id) && p.stock > 0).sort((a,b) => a.price - b.price);
       return (bn ? `${esc(catHit.bn)} ${qty}টা নিলে মডেল অনুযায়ী মোট পড়বে (২টা+ পণ্যে <b>delivery ফ্রি</b>):<br>`
                  : `${qty}× ${esc(catHit.en)} totals by model (<b>free delivery</b> on 2+ items):<br>`)
-        + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} × ${qty} = <b>মোট ${money(p.price * qty)}</b> <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+        + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} × ${qty} = <b>মোট ${money(p.price * qty)}</b> <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
         + (bn ? "<br>একই মডেলের আলাদা রং মিলিয়েও নেওয়া যাবে, WELCOME10 coupon-এ আরো ১০% ছাড়।"
               : "<br>You can mix colours of the same model; WELCOME10 gives another 10% off.");
     }
@@ -3820,7 +4053,7 @@ function aiReply(raw){
   })();
   if (giftWordAmt && /(উপহার|gift|গিফট)/.test(q)
       && /(টাকায়|টাকাতে|টাকার|টাকা|হাজারে|মধ্যে|বাজেট|হবে|পাব)/.test(q)){
-    const base = catHit ? S.products.filter(p => p.cat === catHit.id && p.stock > 0)
+    const base = catHit ? S.products.filter(p => productInCat(p, catHit.id) && p.stock > 0)
                         : S.products.filter(p => p.stock > 0);
     const pool = base.filter(p => p.price <= giftWordAmt).sort((a,b) => b.sold - a.sold);
     if (!pool.length){
@@ -3831,7 +4064,7 @@ function aiReply(raw){
     }
     return (bn ? `হ্যাঁ, <b>${money(giftWordAmt)}-এর মধ্যে উপহার হবে</b>। এই বাজেটে পাবেন (জনপ্রিয় আগে):<br>`
                : `Yes, <b>gifts within ${money(giftWordAmt)}</b> (popular first):<br>`)
-      + pool.slice(0, 4).map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+      + pool.slice(0, 4).map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
       + (bn ? "<br>Checkout-এ gift wrap বেছে শুভেচ্ছা বার্তা note-এ লিখে দিতে পারবেন, দাম লেখা থাকবে না। কার জন্য বললে আরো ঠিকমতো বেছে দিচ্ছি।"
             : "<br>Gift wrap is available at checkout with no price written on the packet.");
   }
@@ -3851,10 +4084,10 @@ function aiReply(raw){
   // হুডি শীতে গরম হবে কিনা (category হিসাব নয় — কাপড় ধরে নির্দিষ্ট উত্তর)
   if (/(হুডি|hoodie)/.test(q) && /(গরম|শীত|ঠান্ডা|warm)/.test(q)
       && /(হবে|লাগবে|কেমন|আছে|পাব|তো)/.test(q) && !/(দাম কত|price)/.test(q)){
-    const hoodies = S.products.filter(p => p.cat === "hoodie");
+    const hoodies = S.products.filter(p => productInCat(p, "hoodie"));
     return (bn ? "হ্যাঁ, শীতের জন্য আমাদের হুডি দুটোই <b>ফ্লিস কটনের</b> — ভেতরের ফ্লিস গরম ধরে রাখে, শীতের সকাল-সন্ধ্যায় আরাম হবে:<br>"
                : "Yes, both our hoodies are <b>fleece cotton</b> — the inner fleece keeps warmth in for winter mornings and evenings:<br>")
-      + hoodies.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} (${bn ? esc(p.fabric || "ফ্লিস কটন (Demo)") : "fleece cotton (Demo)"}, stock ${p.stock} পিস) <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+      + hoodies.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} (${bn ? esc(p.fabric || "ফ্লিস কটন (Demo)") : "fleece cotton (Demo)"}, stock ${p.stock} পিস) <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
       + (bn ? "<br>সত্যি বলতে, কত ডিগ্রি ঠান্ডা পর্যন্ত চলবে সেই তাপমাত্রার rating Demo data-তে দেওয়া নেই — খুব বেশি ঠান্ডায় ভেতরে আরেকটা পোশাক পরে নিলে ভালো হবে। আরো গরম চাইলে শীতের সোয়েটার/জ্যাকেটও আছে।"
             : "<br>Honestly, no temperature rating is listed in this demo data — layer up in severe cold. Sweaters and jackets are also available.");
   }
@@ -3862,18 +4095,18 @@ function aiReply(raw){
   const waistAsk = q.match(/(?:কোমর|waist)\s*(\d{2})/) || q.match(/(\d{2})\s*(?:কোমর|waist)/);
   if ((/(প্যান্ট|pant)/.test(q) && /(কোমর|waist)/.test(q))
       || (waistAsk && /(প্যান্ট|pant|আছে|হবে)/.test(q))){
-    const pants = S.products.filter(p => p.cat === "pant");
+    const pants = S.products.filter(p => productInCat(p, "pant"));
     if (waistAsk){
       const list = pants.filter(p => (p.sizes || []).includes(waistAsk[1]));
       if (list.length) return (bn ? `হ্যাঁ, <b>কোমর ${waistAsk[1]} size-এর প্যান্ট আছে</b>:<br>` : `Yes, <b>waist ${waistAsk[1]} pants</b> are available:<br>`)
-        + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} (কোমর size: ${esc(p.sizes.join(", "))}, stock ${p.stock} পিস) <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+        + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} (কোমর size: ${esc(p.sizes.join(", "))}, stock ${p.stock} পিস) <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
         + (bn ? "<br>Product page-এ কোমর size বেছে order করুন।" : "<br>Choose the waist size on the product page.");
       return bn ? `দুঃখিত, কোমর ${waistAsk[1]} size-এর প্যান্ট এখন নেই — আমাদের প্যান্টের কোমর size পাবেন <b>30, 32, 34, 36</b>। এর মধ্যে কোনটা চলবে বলুন, সাজিয়ে দিচ্ছি।`
                 : `Sorry, waist ${waistAsk[1]} is not available — our pant waist sizes are <b>30, 32, 34, 36</b>.`;
     }
     return (bn ? "আমাদের প্যান্টের <b>কোমর size 30, 32, 34, 36</b> — দুটো প্যান্টেই এই sizeগুলো পাবেন:<br>"
                : "Our pant <b>waist sizes are 30, 32, 34, 36</b> in both styles:<br>")
-      + pants.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} (${bn ? esc(p.fit || "") : "waist 30–36"}, stock ${p.stock} পিস) <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+      + pants.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} (${bn ? esc(p.fit || "") : "waist 30–36"}, stock ${p.stock} পিস) <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
       + (bn ? "<br>আপনার কোমরের মাপ বললে কোন sizeটা মানাবে বলে দিচ্ছি।" : "<br>Tell me your waist measurement for the right size.");
   }
   // Coupon code কোথায় বসাবো (অফার তালিকা নয় — কোথায় বসাতে হয়)
@@ -3883,33 +4116,33 @@ function aiReply(raw){
     const hit = Object.keys(COUPONS).find(c => q.includes(c.toLowerCase()));
     return (bn ? `${hit ? `<b>${hit}</b> coupon-এ <b>${COUPONS[hit]}% ছাড়</b> পাবেন। ` : ""}Coupon বসাবেন এভাবে: পণ্য cart-এ যোগ করুন → <b>cart বা checkout page-এর coupon ঘরে</b> code-টা লিখুন (যেমন WELCOME10) → <b>Apply</b> চাপুন — ছাড়ের টাকা হিসাব থেকে সঙ্গে সঙ্গে বাদ যাবে, মোট দামে দেখতে পাবেন। Order confirm করার আগেই বসাতে হবে, পরে বসানো যায় না।`
                : `${hit ? `<b>${hit}</b> gives <b>${COUPONS[hit]}% off</b>. ` : ""}To use a coupon: add items to cart → type the code (e.g. WELCOME10) in the <b>coupon box on the cart/checkout page</b> → tap <b>Apply</b> — the discount comes off the total immediately. Apply it before confirming the order.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "WELCOME10 এখনই চালু করুন" : "Apply WELCOME10 now"} →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "WELCOME10 এখনই চালু করুন" : "Apply WELCOME10 now"} →</button>`;
   }
   // ছেলেদের/মেয়েদের গরমের পোশাক (সব পণ্যের তালিকা নয় — ঋতু ধরে)
   const genderSummer = /(ছেলেদের|পুরুষদের|cheleder|men|male)/.test(q) ? "men"
     : /(মেয়েদের|মহিলাদের|meyeder|women|ladies|female)/.test(q) ? "women" : null;
   if (genderSummer && /(গরম|summer)/.test(q)
       && /(পোশাক|জামা|কী|কি|আছে|চাই|দেখান)/.test(q) && !/(শীত|winter)/.test(q)){
-    const pool = S.products.filter(p => p.gender === genderSummer && p.season === "summer" && p.stock > 0)
+    const pool = S.products.filter(p => p.gender === genderSummer && productInCat(p, "summer") && p.stock > 0)
       .sort((a,b) => b.sold - a.sold);
     return (bn ? `${genderSummer === "men" ? "ছেলেদের" : "মেয়েদের"} গরমের জন্য হালকা কটনের পোশাক আছে <b>${pool.length}টা</b>:<br>`
                : `Light cotton summer wear for ${genderSummer === "men" ? "men" : "women"} — <b>${pool.length} item(s)</b>:<br>`)
-      + pool.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} (${bn ? esc(p.fabric || "হালকা কটন (Demo)") : "light cotton (Demo)"}) <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
-      + (bn ? `<br><button class="mini-btn" onclick="toggleChat(false);openCollection('summer')">${bn ? "গরমের সব পোশাক দেখুন" : "See all summer wear"} →</button>`
-            : `<br><button class="mini-btn" onclick="toggleChat(false);openCollection('summer')">See all summer wear →</button>`);
+      + pool.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} (${bn ? esc(p.fabric || "হালকা কটন (Demo)") : "light cotton (Demo)"}) <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+      + (bn ? `<br><button class="mini-btn tap44" onclick="toggleChat(false);openCollection('summer')">${bn ? "গরমের সব পোশাক দেখুন" : "See all summer wear"} →</button>`
+            : `<br><button class="mini-btn tap44" onclick="toggleChat(false);openCollection('summer')">See all summer wear →</button>`);
   }
   // Category ধরে কেনার সাজেশন (sari kinte chai, konta valo — শাড়ির সাজেশনই যাবে)
   if (catHit && match.list.length !== 1
       && /(কিনতে চাই|কিনতে|কিনব|নিতে চাই|নেব)/.test(q)
       && /(কোনটা|কোন|ভালো|সাজেস্ট|suggest|মানাবে|হবে)/.test(q)
       && !/(দাম কত|price|কত টাকা|size|সাইজ|মাপ)/.test(q)){
-    const pool = S.products.filter(p => p.cat === catHit.id && p.stock > 0)
+    const pool = S.products.filter(p => productInCat(p, catHit.id) && p.stock > 0)
       .sort((a,b) => b.sold - a.sold);
     const prices = pool.map(p => p.price);
     return (bn ? `${esc(catHit.bn)} কিনতে চাইলে জনপ্রিয়গুলো আগে সাজেস্ট করছি (দাম ${money(Math.min(...prices))} – ${money(Math.max(...prices))}):<br>`
                : `Popular ${esc(catHit.en)} picks first (${money(Math.min(...prices))} – ${money(Math.max(...prices))}):<br>`)
-      + pool.slice(0, 4).map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} (রেটিং ${p.rating}, stock ${p.stock} পিস) <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
-      + (bn ? `<br>কার জন্য আর বাজেট কত বললে আরো ঠিকমতো বেছে দিচ্ছি।<br><button class="mini-btn" onclick="toggleChat(false);openShop('${catHit.id}')">সব ${esc(catHit.bn)} দেখুন →</button>`
+      + pool.slice(0, 4).map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} (রেটিং ${p.rating}, stock ${p.stock} পিস) <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+      + (bn ? `<br>কার জন্য আর বাজেট কত বললে আরো ঠিকমতো বেছে দিচ্ছি।<br><button class="mini-btn tap44" onclick="toggleChat(false);openShop('${catHit.id}')">সব ${esc(catHit.bn)} দেখুন →</button>`
             : `<br>Tell me who it is for and your budget for a closer pick.`);
   }
   // --- Round 5 পঞ্চদশ fix: verify13-এর 3 fallback + আংশিক ---
@@ -3919,7 +4152,7 @@ function aiReply(raw){
     const p = match.list[0];
     return (bn ? `<b>${esc(p.bn)}</b> — এখন <b>${p.stock} পিস</b> stock-এ আছে, দাম ${money(p.price)}।`
                : `<b>${esc(p.en)}</b> — <b>${p.stock} pcs</b> in stock, ${money(p.price)}.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>`;
   }
   // বয়স্কদের জন্য আরামদায়ক পোশাক (আলাদা category নেই — নরম ঢিলা কটন সাজেশন)
   if (/(বয়স্ক|বৃদ্ধ|বুড়ো|মুরুব্বি|elderly|senior citizen)/.test(q)
@@ -3928,7 +4161,7 @@ function aiReply(raw){
       .sort((a,b) => b.sold - a.sold).slice(0, 4);
     return (bn ? "বয়স্কদের জন্য আলাদা category আমাদের নেই, তবে <b>নরম কটনের ঢিলা পোশাকই সবচেয়ে আরামদায়ক</b> হবে — গায়ে ঘামে না, পরতেও সহজ। জনপ্রিয় আরামদায়ক কয়েকটা:<br>"
                : "We have no separate elderly category, but <b>soft, loose cotton</b> is the most comfortable. Popular comfortable picks:<br>")
-      + pool.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} (${bn ? esc(p.fabric || "কটন (Demo)") : "cotton (Demo)"}) <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+      + pool.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} (${bn ? esc(p.fabric || "কটন (Demo)") : "cotton (Demo)"}) <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
       + (bn ? "<br>মায়ের জন্য হলে থ্রি পিস/কুর্তি, বাবার জন্য হলে পাঞ্জাবি-পাইজামা ভালো হবে; ঢিলা চাইলে এক size বড় (XL/XXL) নিন। কার জন্য আর বাজেট বললে ঠিকমতো বেছে দিচ্ছি।"
             : "<br>Three piece/kurti for mother, panjabi-pajama for father; go one size up (XL/XXL) for a loose fit.");
   }
@@ -3944,7 +4177,7 @@ function aiReply(raw){
       && !/(ফ্ল্যাশ|flash)/.test(q)) return (bn
     ? "সত্যি বলতে, <b>ছাড়ের নির্দিষ্ট মেয়াদ বা শেষ তারিখ Demo-তে দেওয়া নেই</b> — বানিয়ে তারিখ বলতে চাই না। এখন যা চলছে: <b>WELCOME10 coupon-এ ১০% ছাড়</b>, <b>EID15-এ ১৫% ছাড়</b>, আর <b>২টা+ পণ্যে delivery সম্পূর্ণ ফ্রি</b>। আসল দোকান চালু হলে অফারের মেয়াদ website-এই লিখে দেওয়া হবে। পছন্দের পণ্য থাকলে এখনই order করে ছাড়টা নিয়ে নিন।"
     : "Honestly, <b>no fixed offer expiry date is listed in this demo</b>. Running now: <b>WELCOME10 for 10% off</b>, <b>EID15 for 15% off</b>, and <b>free delivery on 2+ items</b>.")
-    + `<br><button class="mini-btn" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "WELCOME10 চালু করুন" : "Apply WELCOME10"} →</button>`;
+    + `<br><button class="mini-btn tap44" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "WELCOME10 চালু করুন" : "Apply WELCOME10"} →</button>`;
   // উপহারের জন্য প্যাকেট করে দেওয়া (gift wrap — উপহার সাজেশন নয়)
   if ((/(উপহার|gift|গিফট)/.test(q) && /(প্যাকেট|প্যাকেজিং|মোড়ক|মোরক|wrap)/.test(q))
       || /(প্যাকেট করে|মোড়ক করে|gift wrap|গিফট র‍্যাপ)/.test(q)) return bn
@@ -3977,9 +4210,9 @@ function aiReply(raw){
   // ছোট মেয়ে/ছেলে/বাচ্চাদের জামা (সংগ্রহে নেই — সৎ উত্তর)
   if (/(ছোট মেয়ে|ছোট ছেলে|বাচ্চা|শিশু|kids|baby|children|child)/.test(q)
       || /(\d|এক|দুই|তিন|চার|পাঁচ|ছয়|সাত|আট|নয়|দশ)\s*বছরের?\s*(মেয়ে|ছেলে|বাচ্চা)/.test(q)) return (bn
-    ? "সত্যি বলতে, <b>ছোট মেয়ে/ছেলে বা বাচ্চাদের পোশাক এখন আমাদের সংগ্রহে নেই</b> — Nejjo Fashion-এ শুধু বড়দের (মহিলা ও পুরুষদের) পোশাক আছে, size শুরু M থেকে। বড় মেয়ের জন্য হলে শাড়ি, থ্রি পিস, কুর্তি আর গাউন দেখতে পারেন, দামসহ সাজিয়ে দিচ্ছি।"
+    ? "সত্যি বলতে, <b>ছোট মেয়ে/ছেলে বা বাচ্চাদের পোশাক এখন আমাদের সংগ্রহে নেই</b> — Nejjo Fashion-এ শুধু বড়দের (মহিলা ও পুরুষদের) পোশাক আছে, size শুরু S থেকে। বড় মেয়ের জন্য হলে শাড়ি, থ্রি পিস, কুর্তি আর গাউন দেখতে পারেন, দামসহ সাজিয়ে দিচ্ছি।"
     : "Honestly, <b>we do not have children's clothing yet</b> — Nejjo Fashion sells adult women's and men's wear only, sizes from M. For an older girl, see saree, three piece, kurti and gown.")
-    + `<br><button class="mini-btn" onclick="toggleChat(false);openCollection('women')">${bn ? "মেয়েদের পোশাক দেখুন" : "See women's collection"} →</button>`;
+    + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openCollection('women')">${bn ? "মেয়েদের পোশাক দেখুন" : "See women's collection"} →</button>`;
   // দোকানের জন্য মাল / পাইকারি ভঙ্গি (wholesale শব্দ ছাড়াও)
   if (/(পাইকারি|wholesale|দোকানের জন্য|দোকানে বিক্রির জন্য|বিক্রির জন্য|মাল নেব|মাল নিতে|মাল কিনতে|bulk)/.test(q)
       && /(মাল|পণ্য|পোশাক|নেব|নিতে|কিনতে|দাম|price|জন্য)/.test(q)
@@ -3990,11 +4223,11 @@ function aiReply(raw){
   if (/(আমার জন্য|নিজের জন্য|for me)/.test(q)
       && /(কোনটা|কী|কি|ভালো|suggest|সাজেস্ট|নেব|কিনব|মানাবে)/.test(q)
       && !/(উপহার|gift|গিফট)/.test(q)){
-    const pool = catHit ? S.products.filter(p => p.cat === catHit.id) : S.products;
+    const pool = catHit ? S.products.filter(p => productInCat(p, catHit.id)) : S.products;
     const list = [...pool].sort((a,b) => b.sold - a.sold).slice(0, 4);
     return (bn ? `আপনার জন্য সবচেয়ে জনপ্রিয় ${catHit ? esc(catHit.bn) + " " : ""}কয়েকটা সাজেস্ট করছি:<br>`
                : "Here are popular picks for you:<br>")
-      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
       + (bn ? "<br>ছেলেদের না মেয়েদের, কোন অনুষ্ঠানের জন্য আর বাজেট কত — বললে আরো ঠিকমতো বেছে দিচ্ছি।"
             : "<br>Tell me men/women, the occasion and your budget for a closer pick.");
   }
@@ -4004,14 +4237,14 @@ function aiReply(raw){
       || /(সব পণ্যের তালিকা|পণ্যের তালিকা|price list|দামের তালিকা|সব পণ্য দেখান|সব পণ্য দেখাও)/.test(q))
       && !/(নতুন|ঈদ|পূজা|পুজা|বৈশাখ|ভ্যালেন্টাইন|মেয়েদের|ছেলেদের|শীত|গরম|coupon|কুপন|size|সাইজ)/.test(q)){
     const lines = CATEGORIES.map(c => {
-      const pool = S.products.filter(p => p.cat === c.id);
+      const pool = S.products.filter(p => productInCat(p, c.id));
       if (!pool.length) return "";
       const prices = pool.map(p => p.price);
       return `• <b>${bn ? esc(c.bn) : esc(c.en)}</b> — ${pool.length}টা, ${money(Math.min(...prices))} – ${money(Math.max(...prices))}`;
     }).filter(Boolean).join("<br>");
     return (bn ? `আমাদের পুরো কালেকশনে মোট <b>${S.products.length}টা পণ্য</b> আছে। Category ধরে তালিকা:<br>${lines}<br>কোন category দেখতে চান বলুন, ছবিসহ সাজিয়ে দিচ্ছি।`
                : `Our full collection has <b>${S.products.length} products</b>:<br>${lines}<br>Tell me which category you want to see.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openShop('all')">${bn ? "সব পণ্য দেখুন" : "See all products"} →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openShop('all')">${bn ? "সব পণ্য দেখুন" : "See all products"} →</button>`;
   }
   // শব্দে লেখা বাজেট + category (দুই হাজার টাকার মধ্যে শাড়ি হবে — না থাকলে স্পষ্ট "নেই")
   const wordAmt = (() => {
@@ -4026,20 +4259,20 @@ function aiReply(raw){
   })();
   if (wordAmt && /(মধ্যে|ভিতরে|নিচে|কমে|বাজেট|budget|টাকার|টাকায়)/.test(q)
       && !/(উপহার|gift|গিফট|মোট|সব মিলিয়ে|total)/.test(q)){
-    const base = catHit ? S.products.filter(p => p.cat === catHit.id && p.stock > 0)
+    const base = catHit ? S.products.filter(p => productInCat(p, catHit.id) && p.stock > 0)
                         : S.products.filter(p => p.stock > 0);
     const pool = base.filter(p => p.price <= wordAmt);
     if (pool.length){
       const list = [...pool].sort((a,b) => b.sold - a.sold).slice(0, 4);
       return (bn ? `হ্যাঁ, <b>${money(wordAmt)}-এর মধ্যে</b> ${catHit ? esc(catHit.bn) + " " : ""}পাবেন — মোট <b>${pool.length}টা</b>:<br>`
                  : `Yes, <b>${pool.length} item(s)</b> within <b>${money(wordAmt)}</b>:<br>`)
-        + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+        + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
         + (bn ? "<br>২টা+ পণ্যে delivery ফ্রি, WELCOME10 coupon-এ আরো ১০% ছাড়।" : "<br>Free delivery on 2+ items, plus 10% off with WELCOME10.");
     }
     const cheapest = [...base].sort((a,b) => a.price - b.price)[0];
     return (bn ? `সত্যি বলতে, <b>${money(wordAmt)}-এর মধ্যে ${catHit ? esc(catHit.bn) + " " : "পণ্য "}এখন নেই</b>। সবচেয়ে কম দামের ${catHit ? esc(catHit.bn) : "পণ্য"} হলো <b>${esc(cheapest.bn)}</b> — <b>${money(cheapest.price)}</b>। WELCOME10 coupon-এ ১০% ছাড় আছে, তবু বাজেটের একটু উপরে থাকবে। বাজেট বাড়ালে বা অন্য category দেখলে সাজিয়ে দিচ্ছি।`
                : `Honestly, <b>nothing ${catHit ? "in " + esc(catHit.en) + " " : ""}fits ${money(wordAmt)}</b> right now. The cheapest is <b>${esc(cheapest.en)}</b> — <b>${money(cheapest.price)}</b>.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openProduct(${cheapest.id})">${t("details")} →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${cheapest.id})">${t("details")} →</button>`;
   }
   // দুই category একসঙ্গে নিলে কত পড়বে (হুডি আর প্যান্ট একসঙ্গে — যোগফল, delivery ফ্রি)
   const twoCats = ["saree","three","panjabi","tshirt","hoodie","pant","kurti","gown","bridal","silk","pajama"]
@@ -4053,7 +4286,7 @@ function aiReply(raw){
       && !/(কয়টা|কতটা|কতগুলো|কয় পিস|stock|স্টক)/.test(q)
       && !/(delivery|ডেলিভারি).*(ফ্রি|free|charge|চার্জ)/.test(q)){
     const picks = twoCats.slice(0, 2).map(c =>
-      [...S.products.filter(p => p.cat === c.id && p.stock > 0)].sort((a,b) => a.price - b.price)[0]);
+      [...S.products.filter(p => productInCat(p, c.id) && p.stock > 0)].sort((a,b) => a.price - b.price)[0]);
     if (picks[0] && picks[1]){
       // প্রতিটা category-র পরিমাণ: category শব্দের ঠিক আগে ("দুইটা হুডি") বা ঠিক পরে ("হুডি দুইটা")
       const qtyOf = c => {
@@ -4086,8 +4319,8 @@ function aiReply(raw){
                    ? `Cheapest ${qtys[0]}× ${esc(twoCats[0].en)} + ${qtys[1]}× ${esc(twoCats[1].en)} together:<br>`
                    : `Cheapest ${esc(twoCats[0].en)} + ${esc(twoCats[1].en)} together:<br>`))
         + picks.map((p, i) => qtys[i] > 1
-            ? `• <b>${esc(pName(p))}</b> — ${money(p.price)} × ${qtys[i]}টা = <b>${money(p.price * qtys[i])}</b> <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`
-            : `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+            ? `• <b>${esc(pName(p))}</b> — ${money(p.price)} × ${qtys[i]}টা = <b>${money(p.price * qtys[i])}</b> <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`
+            : `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
         + (bn ? (multi
               ? `<br><b>সব মিলিয়ে মোট ${money(sum)}</b>, আর ${totalItems}টা পণ্য বলে <b>delivery সম্পূর্ণ ফ্রি</b>${/ঢাকা/.test(q) ? " — ঢাকায় হলেও মোট একই থাকবে, আলাদা delivery charge লাগবে না" : ""}। অন্য মডেল/রং নিলে দাম বদলাবে — কোনগুলো পছন্দ বললে ঠিক যোগফলটা হিসাব করে দিচ্ছি। WELCOME10 coupon-এ আরো ১০% ছাড়ও পাবেন।`
               : `<br><b>দুটো মিলিয়ে মোট ${money(sum)}</b>, আর ২টা পণ্য বলে <b>delivery সম্পূর্ণ ফ্রি</b>${/ঢাকা/.test(q) ? " — ঢাকায় হলেও মোট একই থাকবে, আলাদা delivery charge লাগবে না" : ""}। অন্য মডেল/রং নিলে দাম বদলাবে — কোন দুটো পছন্দ বললে ঠিক যোগফলটা হিসাব করে দিচ্ছি। WELCOME10 coupon-এ আরো ১০% ছাড়ও পাবেন।`)
@@ -4101,8 +4334,8 @@ function aiReply(raw){
     const set = S.products.find(p => p.id === 4);
     return (bn ? `সত্যি বলতে, <b>আলাদা ওড়না আমাদের সংগ্রহে নেই</b>, আর সাধারণ কুর্তির সঙ্গে ওড়না সেট হিসেবে আসে না। তবে ওড়নাসহ সেট চাইলে <b>${esc(set.bn)}</b> আছে — দাম <b>${money(set.price)}</b>, stock ${set.stock} পিস। এছাড়া সব <b>থ্রি পিসে কামিজ+সালোয়ার+ওড়না</b> একসঙ্গে থাকে।`
                : `Honestly, <b>dupattas are not sold separately</b> and plain kurtis do not come with one. For a set with dupatta, see <b>${esc(set.en)}</b> — <b>${money(set.price)}</b>. All three pieces include kamiz, salwar and dupatta.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openProduct(${set.id})">${t("details")} →</button>
-         <button class="mini-btn" onclick="toggleChat(false);openShop('three')">${bn ? "থ্রি পিস দেখুন" : "See three pieces"} →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${set.id})">${t("details")} →</button>
+         <button class="mini-btn tap44" onclick="toggleChat(false);openShop('three')">${bn ? "থ্রি পিস দেখুন" : "See three pieces"} →</button>`;
   }
   // Order করার পর কতক্ষণে কল আসবে (confirm call-এর সময়)
   if (/(কল|ফোন|call)/.test(q) && /(কতক্ষণে|কখন|কবে|কত সময়|আসবে|পাব|করবেন|দেবেন|হবে)/.test(q)
@@ -4130,26 +4363,26 @@ function aiReply(raw){
     const prices = list.map(p => p.price);
     return (bn ? `আমাদের জামদানি শাড়ির কাপড় Demo তথ্যে <b>সুতি জামদানি</b> লেখা আছে, দাম ${money(Math.min(...prices))} – ${money(Math.max(...prices))}। সত্যি বলতে, <b>হাতে বোনা আসল ঢাকাই জামদানি কিনা সেই নিশ্চয়তা Demo তথ্যে দেওয়া নেই</b> — বানিয়ে "আসল" বলতে চাই না। Delivery-র সামনে পণ্য দেখে নিতে পারবেন, পছন্দ না হলে তখনই ফেরত দিলে টাকা দিতে হবে না।`
                : `Our Jamdani sarees are listed as <b>cotton Jamdani</b> in this demo, ${money(Math.min(...prices))} – ${money(Math.max(...prices))}. Honestly, <b>handwoven authentic Dhakai Jamdani is not certified in this demo data</b>. You can check the product at delivery and return it without paying if not satisfied.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openShop('saree')">${bn ? "শাড়ি দেখুন" : "See sarees"} →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openShop('saree')">${bn ? "শাড়ি দেখুন" : "See sarees"} →</button>`;
   }
   // লম্বা মানুষের জন্য পাঞ্জাবি (লম্বা মাপ data-তে নেই — সৎ + size)
   if (/(লম্বা মানুষ|লম্বা লোক|tall|উচ্চতা বেশি|বেশি লম্বা)/.test(q)
       || (/(লম্বা)/.test(q) && /(পাঞ্জাবি|panjabi)/.test(q) && /(মানুষ|জন্য|হবে|আছে|size|সাইজ|কত)/.test(q)
           && !/(কামিজ|ওরনা|ওড়না|হাতা)/.test(q))){
-    const list = S.products.filter(p => p.cat === "panjabi");
-    return (bn ? `লম্বা মানুষের জন্য পাঞ্জাবির <b>XL/XXL size</b> নেওয়াই ভালো — আমাদের পাঞ্জাবিতে M থেকে <b>XXL</b> পর্যন্ত আছে। সত্যি বলতে, পাঞ্জাবির <b>লম্বা মাপ (ইঞ্চি) Demo data-তে আলাদা করে লেখা নেই</b>, শুধু বুকের মাপ আছে (XL বুক ৪৪, XXL বুক ৪৬ ইঞ্চি)। আপনার উচ্চতা আর বুকের মাপ বললে কোন size মানাবে বলে দিচ্ছি। পাঞ্জাবিগুলো:<br>`
+    const list = S.products.filter(p => productInCat(p, "panjabi"));
+    return (bn ? `লম্বা মানুষের জন্য পাঞ্জাবির <b>XL/XXL size</b> নেওয়াই ভালো — আমাদের পাঞ্জাবিতে S থেকে <b>XXL</b> পর্যন্ত আছে। সত্যি বলতে, পাঞ্জাবির <b>লম্বা মাপ (ইঞ্চি) Demo data-তে আলাদা করে লেখা নেই</b>, শুধু বুকের মাপ আছে (XL বুক ৪৪, XXL বুক ৪৬ ইঞ্চি)। আপনার উচ্চতা আর বুকের মাপ বললে কোন size মানাবে বলে দিচ্ছি। পাঞ্জাবিগুলো:<br>`
                : `For a tall person, take panjabi size <b>XL/XXL</b> — ours go up to <b>XXL</b>. Honestly, panjabi <b>length in inches is not listed</b> in this demo, only chest (XL 44, XXL 46 inches). Share height and chest for a size suggestion:<br>`)
-      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} (size ${esc((p.sizes || []).join(", "))}) <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
+      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} (size ${esc((p.sizes || []).join(", "))}) <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
   }
   // মোটা মানুষের size (XXL পর্যন্ত ছেলেদের, মেয়েদের XL — 3XL নেই সৎভাবে)
   if (/(মোটা|স্বাস্থ্যবান|plus size|ভারী শরীর)/.test(q)
       || (/(বড় size|বর size|বড় সাইজ|বর সাইজ)/.test(q) && /(মানুষ|জন্য|পাওয়া|আছে|হবে)/.test(q))){
     const xxl = S.products.filter(p => (p.sizes || []).includes("XXL") && p.stock > 0);
     const list = [...xxl].sort((a,b) => b.sold - a.sold).slice(0, 4);
-    return (bn ? `মোটা/স্বাস্থ্যবান মানুষের জন্য <b>XXL size</b> আছে — ছেলেদের পাঞ্জাবি, গেঞ্জি, হুডি, পাইজামা, সোয়েটার আর জ্যাকেটে (মোট <b>${xxl.length}টা পণ্যে</b> XXL পাবেন; পোশাকের বুক ৪৬ ইঞ্চি, শরীরের বুক ৪৫–৪৬ ইঞ্চি হলে মানাবে)। মেয়েদের পোশাকে size <b>XL পর্যন্ত</b> (বুক ৪৪ ইঞ্চি)। সত্যি বলতে, <b>3XL/XXXL size এখন নেই</b>। বুকের মাপ বললে ঠিক size-টা বলে দিচ্ছি। XXL-এর জনপ্রিয় কয়েকটা:<br>`
+    return (bn ? `মোটা/স্বাস্থ্যবান মানুষের জন্য <b>XXL size</b> আছে — ছেলেদের পাঞ্জাবি, গেঞ্জি, হুডি, পাইজামা, সোয়েটার আর জ্যাকেটে (মোট <b>${xxl.length}টা পণ্যে</b> XXL পাবেন; পোশাকের বুক ৪৬ ইঞ্চি, শরীরের বুক ৪৪ ইঞ্চি হলে মানাবে)। মেয়েদের পোশাকে size <b>XL পর্যন্ত</b> (বুক ৪৪ ইঞ্চি)। সত্যি বলতে, <b>3XL/XXXL size এখন নেই</b>। বুকের মাপ বললে ঠিক size-টা বলে দিচ্ছি। XXL-এর জনপ্রিয় কয়েকটা:<br>`
                : `For a heavier build, <b>XXL</b> is available in men's panjabi, t-shirt, hoodie, pajama, sweater and jacket (<b>${xxl.length} products</b>; garment chest 46 inches). Women's sizes go up to <b>XL</b> (chest 44). Honestly, <b>3XL is not available</b>. Share your chest measurement for an exact size:<br>`)
-      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
-      + `<br><button class="mini-btn" onclick="toggleChat(false);sizeGuide()">Size Guide →</button>`;
+      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);sizeGuide()">Size Guide →</button>`;
   }
   // শেষ দাম কত (দরদাম নয় — ছাড়ের দামই দেওয়া, coupon-এ আরো কমবে)
   if (/(শেষ দাম|final price|last price|একদম শেষ|ফিক্সড দাম|fixed price)/.test(q)){
@@ -4158,13 +4391,13 @@ function aiReply(raw){
       const after = p.price - Math.round(p.price * 10 / 100);
       return (bn ? `<b>${esc(p.bn)}</b>-এর দাম এখন <b>${money(p.price)}</b>${p.old ? ` (আগের দাম ${money(p.old)} থেকে ছাড় দিয়ে)` : ""} — এটাই আমাদের দেওয়া দাম, দরদামে আর কমে না। তবে <b>WELCOME10</b> coupon ব্যবহার করলে আরো ১০% কমে <b>${money(after)}</b> পড়বে, আর ২টা+ পণ্যে delivery ফ্রি।`
                  : `<b>${esc(p.en)}</b> is <b>${money(p.price)}</b> — that is our fixed price, no bargaining. With <b>WELCOME10</b> it becomes <b>${money(after)}</b>, and delivery is free on 2+ items.`)
-        + `<br><button class="mini-btn" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "WELCOME10 চালু করুন" : "Apply WELCOME10"} →</button>
-           <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>`;
+        + `<br><button class="mini-btn tap44" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "WELCOME10 চালু করুন" : "Apply WELCOME10"} →</button>
+           <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>`;
     }
     const prices = S.products.map(p => p.price);
     return (bn ? `আমাদের দামগুলো <b>ছাড় দিয়েই দেওয়া</b> (প্রতিটা পণ্যে আগের দাম কেটে এখনকার দাম লেখা আছে), দরদামে আর কমে না। সব পণ্যের দাম ${money(Math.min(...prices))} – ${money(Math.max(...prices))}। তার উপর <b>WELCOME10</b> coupon-এ ১০% আর <b>EID15</b>-এ ১৫% ছাড়, ২টা+ পণ্যে delivery ফ্রি। কোন পণ্যটার শেষ দাম জানতে চান, নামটা বলুন — couponসহ হিসাব করে দিচ্ছি।`
                : `Our prices are <b>already discounted</b> and fixed — no bargaining. Range ${money(Math.min(...prices))} – ${money(Math.max(...prices))}, plus <b>WELCOME10</b> 10% / <b>EID15</b> 15% off and free delivery on 2+ items. Name a product for its final price with coupon.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "WELCOME10 চালু করুন" : "Apply WELCOME10"} →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "WELCOME10 চালু করুন" : "Apply WELCOME10"} →</button>`;
   }
   // রং উঠবে কিনা (rong uthbe na to — রং বাছাইয়ের উত্তর নয়, রং ওঠার উত্তর)
   if (/(রং উঠ|রঙ উঠ|রং যাবে|রং ছাড়বে|colour fade|color fade|রং পাকা)/.test(q)) return bn
@@ -4206,7 +4439,7 @@ function aiReply(raw){
       && !/(ব্যাগে করে|প্যাকেটে|প্যাকেজিং)/.test(q)) return (bn
     ? `সত্যি বলতে, <b>${notInHit[1]} আমাদের সংগ্রহে এখন নেই</b> — Nejjo Fashion-এ শুধু পোশাক পাবেন: শাড়ি, থ্রি পিস, কুর্তি, গাউন, ব্রাইডাল, পাঞ্জাবি, গেঞ্জি, হুডি, প্যান্ট, পাইজামা আর শীত/গরমের পোশাক (মোট ${S.products.length}টা Demo পণ্য)। পোশাকের মধ্যে কিছু দেখতে চাইলে বলুন, দামসহ সাজিয়ে দিচ্ছি।`
     : `Honestly, <b>${notInHit[2]} are not in our collection yet</b> — Nejjo Fashion sells clothing only: saree, three piece, kurti, gown, bridal, panjabi, t-shirt, hoodie, pant, pajama and seasonal wear (${S.products.length} demo products). Tell me if you would like to see clothes instead.`)
-    + `<br><button class="mini-btn" onclick="toggleChat(false);openShop('all')">${bn ? "সব পোশাক দেখুন" : "See all clothes"} →</button>`;
+    + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openShop('all')">${bn ? "সব পোশাক দেখুন" : "See all clothes"} →</button>`;
   // রং একা বা রং+category (আকাশি রঙের পোশাক / akashi ronger poshak / আকাশি থ্রি পিসের দাম)
   const AI_COLORS_EARLY = ["আকাশি","শ্যাম্পেন","অলিভ","কমলা","খয়েরি","ফিরোজা","রুপালি","ম্যাজেন্টা","লাল","কালো","সাদা","সবুজ","নীল","মেরুন","গোলাপি","হলুদ","ক্রিম","নেভি","ধূসর","চারকোল","বেইজ","টিল","সোনালি","বেগুনি","আইভরি","সেজ"];
   const earlyColor = /আকাশি/.test(q) ? "আকাশি" : AI_COLORS_EARLY.find(c => q.includes(c));
@@ -4216,20 +4449,20 @@ function aiReply(raw){
   if (earlyColor && (match.list.length !== 1 || colorListIntent)
       && /(আছে|চাই|দেখান|দেখাও|পাব|নেব|কিনব|দাম|price|কত|রঙের|রং|পোশাক|কোনটা|কোন|হবে|পাওয়া যাবে|show|see|want|looking|available|list|have|any)/.test(q)
       && !/(উপহার|gift|বাজেট|budget|সাজেস্ট|suggest|বিয়ের|ঈদ)/.test(q)){
-    const pool = S.products.filter(p => (!catHit || p.cat === catHit.id)
+    const pool = S.products.filter(p => (!catHit || productInCat(p, catHit.id))
       && (aiNorm(p.bn).includes(earlyColor) || (p.colors || []).some(c => aiNorm(c).includes(earlyColor))));
     if (pool.length === 1){
       const p = pool[0];
       return (bn ? `হ্যাঁ, ${earlyColor} রঙের পোশাক আছে — <b>${esc(p.bn)}</b>, দাম <b>${money(p.price)}</b>${p.old ? ` (আগের দাম ${money(p.old)})` : ""}, রং পাবেন: ${esc(p.colors.join(", "))}, stock-এ ${p.stock} পিস। Delivery: ঢাকায় ${money(S.settings.deliveryIn)}, বাইরে ${money(S.settings.deliveryOut)} (২টা+ পণ্যে ফ্রি)।`
                  : `Yes — <b>${esc(p.en)}</b> in that colour, <b>${money(p.price)}</b>${p.old ? ` (was ${money(p.old)})` : ""}, colours: ${esc(p.colors.map(colorEn).join(", "))}, ${p.stock} pcs in stock.`)
-        + `<br><button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>
-           <button class="mini-btn" onclick="toggleChat(false);orderNow(${p.id})">${t("orderNow")}</button>`;
+        + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>
+           <button class="mini-btn tap44" onclick="toggleChat(false);orderNow(${p.id})">${t("orderNow")}</button>`;
     }
     if (pool.length > 1 && (catHit || /(রঙের|রং|পোশাক|show|see|list)/.test(q))){
       const list = [...pool].sort((a,b) => b.sold - a.sold).slice(0, 4);
       return (bn ? `হ্যাঁ, ${earlyColor} রঙের${catHit ? " " + esc(catHit.bn) : " পোশাক"} আছে — ${pool.length}টা:<br>`
                  : `Yes, ${pool.length} ${catHit ? esc(catHit.en) + " item(s)" : "item(s)"} in ${esc(colorName(earlyColor))}:<br>`)
-        + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} (${bn ? "রং" : "colours"}: ${esc(p.colors.map(colorName).join(", "))}) <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+        + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} (${bn ? "রং" : "colours"}: ${esc(p.colors.map(colorName).join(", "))}) <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
         + (bn ? "<br>কোনটা চান বলুন।" : "<br>Tell me which one you want.");
     }
     if (!pool.length && (catHit || /(রঙের|রং|পোশাক|আছে|চাই|দেখান|পাব|নেব|কিনব|দাম|price|কত|show|see|list|available)/.test(q))) return bn
@@ -4250,7 +4483,7 @@ function aiReply(raw){
     }
     return (bn ? `${money(amt)} বাজেটে উপহার হিসেবে এগুলো পাবেন (জনপ্রিয় আগে):<br>`
                : `Gift options within ${money(amt)} (popular first):<br>`)
-      + pool.slice(0, 4).map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+      + pool.slice(0, 4).map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
       + (bn ? "<br>Checkout-এ gift wrap বেছে শুভেচ্ছা বার্তা note-এ লিখে দিতে পারবেন, দাম লেখা থাকবে না। কার জন্য বললে আরো ঠিকমতো বেছে দিচ্ছি।"
             : "<br>Gift wrap is available at checkout with no price written on the packet.");
   }
@@ -4262,7 +4495,7 @@ function aiReply(raw){
     const list = ids.map(id => S.products.find(p => p.id === id)).filter(Boolean);
     return (bn ? "অফিস/ইন্টারভিউর জন্য পরিষ্কার, হালকা রঙের আর ঠিকঠাক fit-এর পোশাক সবচেয়ে মানানসই। আমাদের সংগ্রহ থেকে কয়েকটা:<br>"
                : "For office/interview, clean light colours with a proper fit work best. A few from our collection:<br>")
-      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
       + (bn ? "<br>ছেলেদের না মেয়েদের জন্য, আর বাজেট বললে আরো ঠিকমতো বেছে দিচ্ছি।"
             : "<br>Tell me men/women and your budget for a closer pick.");
   }
@@ -4284,7 +4517,7 @@ function aiReply(raw){
   if (/(কার্ট|cart)/.test(q) && /(যোগ হচ্ছে না|যোগ হয় না|যোগ করতে পারছি না|add হচ্ছে না|add হয় না|কাজ করছে না|সমস্যা|হচ্ছে না)/.test(q)) return (bn
     ? "দুঃখিত, এভাবে চেষ্টা করুন: <b>১)</b> পণ্যের page-এ রং আর size বেছে \"কার্টে নিন\" চাপুন; <b>২)</b> না হলে page-টা একবার reload/refresh করুন; <b>৩)</b> পণ্য stock-এ আছে কিনা দেখুন — stock শেষ হলে cart-এ যোগ হবে না; <b>৪)</b> তবু না হলে \"অর্ডার করুন\" চেপে সরাসরি order করা যাবে, cart লাগবে না। তারপরও সমস্যা হলে পণ্যের নাম/code নিয়ে কল/WhatsApp করুন: 01XXX-XXXXXX (Demo)।"
     : "Sorry — try: <b>1)</b> choose colour/size on the product page and tap Add to Cart; <b>2)</b> reload the page once; <b>3)</b> check stock; <b>4)</b> or tap Order Now directly. Still stuck? Call/WhatsApp 01XXX-XXXXXX (Demo) with the product name/code.")
-    + `<br><button class="mini-btn" onclick="toggleChat(false);openShop('all')">${bn ? "পণ্য দেখুন" : "See products"} →</button>`;
+    + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openShop('all')">${bn ? "পণ্য দেখুন" : "See products"} →</button>`;
   // কুপন / ভাউচার কাজ করছে না + ভাউচার আছে কিনা
   if (/(কুপন|coupon|ভাউচার|voucher|promo)/.test(q)
       && /(কাজ করছে না|কাজ করে না|হচ্ছে না|নিচ্ছে না|invalid|ভুল দেখাচ্ছে|সমস্যা)/.test(q)) return bn
@@ -4293,13 +4526,13 @@ function aiReply(raw){
   if (/(ভাউচার|voucher|promo code|প্রোমো)/.test(q) && /(আছে|পাব|চাই|কী|কি|দিন|দেবেন)/.test(q)) return (bn
     ? "হ্যাঁ, ভাউচার/coupon আছে: <b>WELCOME10</b>-এ ১০% ছাড়, <b>EID15</b>-এ ১৫% ছাড়, <b>NEJJO5</b>-এ ৫% ছাড়। Cart বা checkout-এ code লিখলেই ছাড় বসবে, আর ২টা+ পণ্যে delivery ফ্রি।"
     : "Yes — vouchers/coupons: <b>WELCOME10</b> 10% off, <b>EID15</b> 15% off, <b>NEJJO5</b> 5% off, applied in cart/checkout; delivery free on 2+ items.")
-    + `<br><button class="mini-btn" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "WELCOME10 চালু করুন" : "Apply WELCOME10"} →</button>`;
+    + `<br><button class="mini-btn tap44" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "WELCOME10 চালু করুন" : "Apply WELCOME10"} →</button>`;
   // Student discount (আলাদা নেই)
   if (/(student|স্টুডেন্ট|ছাত্র|ছাত্রী|শিক্ষার্থী)/.test(q)
       && /(discount|ছাড়|অফার|সুবিধা|আছে|পাব)/.test(q)) return (bn
     ? "সত্যি বলতে, <b>আলাদা student discount এখন নেই</b> — তবে সবার জন্য coupon আছে: <b>WELCOME10</b>-এ ১০%, <b>EID15</b>-এ ১৫% ছাড়, আর ২টা+ পণ্যে delivery ফ্রি। ছাত্র-ছাত্রীসহ সবাই একই coupon ব্যবহার করতে পারবেন।"
     : "Honestly, <b>there is no separate student discount</b> — but everyone can use <b>WELCOME10</b> 10% off / <b>EID15</b> 15% off, with free delivery on 2+ items.")
-    + `<br><button class="mini-btn" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "WELCOME10 চালু করুন" : "Apply WELCOME10"} →</button>`;
+    + `<br><button class="mini-btn tap44" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "WELCOME10 চালু করুন" : "Apply WELCOME10"} →</button>`;
   // প্রি-অর্ডার
   if (/(প্রি-অর্ডার|প্রি অর্ডার|pre-order|preorder|pre order|আগে বুকিং|আগাম অর্ডার)/.test(q)) return bn
     ? "সত্যি বলতে, <b>প্রি-অর্ডারের ব্যবস্থা এখন নেই</b> — stock-এ থাকা পণ্যই order করা যায়, আগে টাকাও দিতে হয় না (ক্যাশ অন ডেলিভারি)। পছন্দের পণ্য stock-এ না থাকলে product page-এর \"Stock এলে জানান\" ঘরে মোবাইল নম্বর দিলে stock এলেই জানানো হবে।"
@@ -4323,7 +4556,7 @@ function aiReply(raw){
     const p = match.list.length === 1 ? match.list[0] : S.products.find(x => x.id === 27);
     return (bn ? `হ্যাঁ, <b>${esc(p.bn)}</b>-তে সামনে ক্যাঙ্গারু পকেট আছে (হাত ঢোকানো/মোবাইল রাখার মতো), দাম ${money(p.price)}। অন্য হুডির পকেটের কথা Demo data-তে আলাদা করে লেখা নেই, তাই নির্দিষ্ট হুডির নাম/code বললে যাচাই করে জানাচ্ছি।`
                : `Yes, <b>${esc(p.en)}</b> has a front kangaroo pocket, ${money(p.price)}. Pocket details for other hoodies are not listed separately in this demo.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>`;
   }
   // গেঞ্জি shrink / ছোট হয়ে যাবে কিনা
   if (/(গেঞ্জি|tshirt|t-shirt|কটন|জামা|পোশাক)/.test(q)
@@ -4393,7 +4626,7 @@ function aiReply(raw){
     const list = [...pool].sort((a,b) => b.sold - a.sold).slice(0, 4);
     return (bn ? `উপহার হিসেবে জনপ্রিয় কয়েকটা সাজেস্ট করছি${women ? " (মেয়েদের)" : men ? " (ছেলেদের)" : ""}:<br>`
                : "Popular gift suggestions:<br>")
-      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
       + (bn ? "<br>Checkout-এ gift wrap বেছে শুভেচ্ছা বার্তা note-এ লিখে দিতে পারবেন। বাজেট বললে সেই অনুযায়ী বেছে দিচ্ছি।"
             : "<br>Gift wrap is available at checkout. Tell me a budget for a closer pick.");
   }
@@ -4401,24 +4634,24 @@ function aiReply(raw){
   // শীতে পরার গরম জামা = শীতের পোশাক (গরমের হালকা পোশাক নয় — শীত শব্দ আগে)
   if (/(শীত|winter)/.test(q) && /(গরম জামা|গরম পোশাক|পরার|পড়ার|জামা|পোশাক|আছে|চাই|দেখান|কী|কি)/.test(q)
       && !/(মেয়ে|মহিলা|women|ladies|ছেলে|পুরুষ|men|দাম|price)/.test(q) && match.list.length !== 1){
-    const list = S.products.filter(p => p.season === "winter");
+    const list = S.products.filter(p => productInCat(p, "winter"));
     return (bn ? `শীতে পরার গরম জামা আছে — হুডি, সোয়েটার আর জ্যাকেট মিলিয়ে <b>${list.length}টা</b> (ছেলেদের):<br>`
                : `Yes, warm clothes for winter — <b>${list.length} items</b> (hoodies, sweater, jacket):<br>`)
-      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openCollection('winter')">${bn ? "শীতের সব পোশাক" : "All winter wear"} →</button>`;
+      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openCollection('winter')">${bn ? "শীতের সব পোশাক" : "All winter wear"} →</button>`;
   }
   // একটা কিনলে আরেকটা ফ্রি (BOGO অফার নেই — সৎ উত্তর + আসল অফার)
   if (/(একটা|একটি|১টা|1টা).*(কিনলে|নিলে).*(আরেকটা|আরেকটি|আর একটা).*(ফ্রি|free)/.test(q)
       || /(buy one get one|bogo|একটার সঙ্গে আরেকটা ফ্রি|একটা কিনলে একটা ফ্রি)/.test(q)) return (bn
     ? "সত্যি বলতে, <b>একটা কিনলে আরেকটা ফ্রি — এমন অফার এখন নেই</b>। এখনকার অফার হলো: <b>WELCOME10</b> coupon-এ ১০% ছাড়, <b>EID15</b>-এ ১৫% ছাড়, আর <b>২টা+ পণ্যে delivery সম্পূর্ণ ফ্রি</b>।"
     : "Honestly, there is <b>no buy-one-get-one-free offer</b> right now. Current offers: <b>WELCOME10</b> 10% off, <b>EID15</b> 15% off, and <b>free delivery on 2+ items</b>.")
-    + `<br><button class="mini-btn" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "WELCOME10 চালু করুন" : "Apply WELCOME10"} →</button>`;
+    + `<br><button class="mini-btn tap44" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "WELCOME10 চালু করুন" : "Apply WELCOME10"} →</button>`;
   // দুইটা/তিনটা কিনলে ছাড় (delivery ফ্রি + coupon — পণ্যের দামে আলাদা ছাড় নয়)
   if (/(দুইটা|দুটা|দুটি|২টা|তিনটা|তিনটি|৩টা|চারটা|৪টা).*(কিনলে|নিলে).*(ছাড়|discount|কম|অফার|সুবিধা)/.test(q)
       || /(ছাড়|discount).*(দুইটা|দুটা|২টা|তিনটা|৩টা).*(কিনলে|নিলে)/.test(q)) return (bn
     ? "হ্যাঁ, সুবিধা আছে: <b>২টা বা তার বেশি পণ্য একসঙ্গে নিলে delivery সম্পূর্ণ ফ্রি</b> (ঢাকায় ৳70 / বাইরে ৳120 বাঁচবে)। পণ্যের দামে ছাড়ের জন্য coupon আছে — <b>WELCOME10</b>-এ ১০% আর <b>EID15</b>-এ ১৫% ছাড়, দুটোই cart/checkout-এ লেখা যায়।"
     : "Yes: <b>delivery is completely free on 2+ items</b> together. For price discount use coupons — <b>WELCOME10</b> 10% off, <b>EID15</b> 15% off.")
-    + `<br><button class="mini-btn" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "WELCOME10 চালু করুন" : "Apply WELCOME10"} →</button>`;
+    + `<br><button class="mini-btn tap44" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "WELCOME10 চালু করুন" : "Apply WELCOME10"} →</button>`;
   // একসঙ্গে নিলে delivery ফ্রি কিনা (শাড়ি আর থ্রি পিস একসঙ্গে / কয়টা কিনলে ফ্রি)
   if ((/(delivery|ডেলিভারি)/.test(q) && /(ফ্রি|free)/.test(q)
       && /(একসঙ্গে|একসাথে|একই order|এক order|দুইটা|দুটা|দুটি|২টা|দুটো|দুইটাই|কয়টা|কতটা|কয়টি)/.test(q))
@@ -4431,14 +4664,14 @@ function aiReply(raw){
     return (bn
       ? `হ্যাঁ, থ্রি পিস মানেই <b>কামিজ + সালোয়ার + ওড়না</b> একসঙ্গে থাকে${p ? ` — <b>${esc(p.bn)}</b>-তেও সালোয়ারসহই পাবেন, দাম ${money(p.price)}` : ""}। প্রতিটা থ্রি পিসের product page-এ মাপ লেখা আছে (কামিজ লম্বা সাধারণত ৪৪–৪৬ ইঞ্চি, ওড়না ২.৫ গজ)। আলাদা করে শুধু সালোয়ার বিক্রি হয় না।`
       : `Yes, a three piece includes <b>kameez + salwar + dupatta</b> together${p ? ` — including <b>${esc(p.en)}</b> at ${money(p.price)}` : ""}. Salwars are not sold separately.`)
-      + (p ? `<br><button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>`
-           : `<br><button class="mini-btn" onclick="toggleChat(false);openShop('three')">${bn ? "থ্রি পিস দেখুন" : "See three pieces"} →</button>`);
+      + (p ? `<br><button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>`
+           : `<br><button class="mini-btn tap44" onclick="toggleChat(false);openShop('three')">${bn ? "থ্রি পিস দেখুন" : "See three pieces"} →</button>`);
   }
   // পেটিকোট লাগবে কিনা / পাওয়া যাবে কিনা (আলাদা পেটিকোট সংগ্রহে নেই)
   if (/(পেটিকোট|petticoat|petikot)/.test(q)) return (bn
     ? "শাড়ি পরতে পেটিকোট লাগে, তবে সত্যি বলতে <b>আলাদা পেটিকোট আমাদের সংগ্রহে এখন নেই</b> — শাড়ির সঙ্গে blouse piece থাকে, পেটিকোটটা নিজের মতো করে কিনে নিতে হবে (রং মিলিয়ে নিলেই হবে)। শাড়ি দেখতে চাইলে বলুন, দামসহ সাজিয়ে দিচ্ছি।"
     : "You will need a petticoat with a saree, but honestly <b>we do not sell separate petticoats yet</b> — sarees include a blouse piece; please buy a matching petticoat separately.")
-    + `<br><button class="mini-btn" onclick="toggleChat(false);openShop('saree')">${bn ? "শাড়ি দেখুন" : "See sarees"} →</button>`;
+    + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openShop('saree')">${bn ? "শাড়ি দেখুন" : "See sarees"} →</button>`;
   // ব্লাউজ সেলাই করে দেবেন কিনা (সেলাই service নেই — blouse piece সেলাই ছাড়া)
   if (/(ব্লাউজ|blouse)/.test(q) && /(সেলাই|বানিয়ে|বানানো|তৈরি করে|সেলাই করে|stitch)/.test(q)) return bn
     ? "সত্যি বলতে, <b>ব্লাউজ সেলাই করে দেওয়ার service আমাদের নেই</b> — শাড়ির সঙ্গে blouse piece-টা সেলাই ছাড়া (কাপড় হিসেবে) থাকে, নিজের মাপে দর্জি/tailor দিয়ে বানিয়ে নিতে হবে। শাড়ি ১২ হাত, বহর ৪৬ ইঞ্চি — blouse-এর কাপড় যথেষ্ট থাকে।"
@@ -4455,8 +4688,8 @@ function aiReply(raw){
     : "Honestly, <b>we have no in-shop tailor service</b> — clothes are ready-made in set sizes. Tell me your chest measurement and I will suggest a size.";
   // Custom size / নিজের মাপে বানানো যাবে কিনা (হয় না — ready size)
   if (/(custom size|কাস্টম size|কাস্টম সাইজ|নিজের মাপে|নিজের মাপ অনুযায়ী|মাপ দিয়ে বানানো|মাপমতো বানানো|বানিয়ে দেওয়া যাবে|বানানো যাবে)/.test(q)) return bn
-    ? "সত্যি বলতে, <b>নিজের মাপে custom size বানানো হয় না</b> — তৈরি size-ই আছে (বেশিরভাগ পোশাকে M/L/XL, ছেলেদের পোশাকে XXL পর্যন্ত)। Product page-এ Size Guide আছে; বুকের মাপটা বললে কোন size মানাবে এখনই বলে দিচ্ছি। Size না মিললে ব্যবহার না করা পণ্য ৭ দিনে বদলে নেওয়া যাবে।"
-    : "Honestly, <b>custom sizes are not made</b> — ready sizes only (mostly M/L/XL, up to XXL for men). Share your chest measurement for a size suggestion; unused items can be exchanged within 7 days.";
+    ? "সত্যি বলতে, <b>নিজের মাপে custom size বানানো হয় না</b> — তৈরি size-ই আছে (বেশিরভাগ পোশাকে S/M/L/XL, ছেলেদের পোশাকে XXL পর্যন্ত)। Product page-এ Size Guide আছে; বুকের মাপটা বললে কোন size মানাবে এখনই বলে দিচ্ছি। Size না মিললে ব্যবহার না করা পণ্য ৭ দিনে বদলে নেওয়া যাবে।"
+    : "Honestly, <b>custom sizes are not made</b> — ready sizes only (mostly S/M/L/XL, up to XXL for men). Share your chest measurement for a size suggestion; unused items can be exchanged within 7 days.";
   // কিস্তি / EMI (নেই — পুরো payment, COD আছে)
   if (/(কিস্তি|\bemi\b|installment|মাসে মাসে টাকা|ভেঙে ভেঙে টাকা)/.test(q)) return bn
     ? "সত্যি বলতে, <b>কিস্তি বা EMI-তে কেনার ব্যবস্থা এখন নেই</b> — payment একবারেই করতে হয়। তবে আগে টাকা পাঠাতে হয় না: <b>ক্যাশ অন ডেলিভারিতে</b> পণ্য হাতে পেয়ে দেখে টাকা দেবেন। বিকাশ/নগদ/কার্ডেও পুরো টাকা একবারে দেওয়া যায়, আর WELCOME10 coupon-এ ১০% ছাড় আছে।"
@@ -4477,7 +4710,7 @@ function aiReply(raw){
       && match.list.length !== 1){
     const list = [...S.products].sort((a,b) => b.rating - a.rating || b.reviews - a.reviews).slice(0, 4);
     return (bn ? "Rating সবচেয়ে ভালো পণ্যগুলো:<br>" : "Highest-rated products:<br>")
-      + list.map(p => `• <b>${esc(pName(p))}</b> — ★ ${p.rating} (${p.reviews}টা রিভিউ), দাম ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+      + list.map(p => `• <b>${esc(pName(p))}</b> — ★ ${p.rating} (${p.reviews}টা রিভিউ), দাম ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
       + (bn ? "<br>রিভিউগুলো Demo রিভিউ — আসল দোকান চালু হলে আসল ক্রেতার রিভিউ বসবে।"
             : "<br>These are demo reviews for now.");
   }
@@ -4486,7 +4719,7 @@ function aiReply(raw){
       && /(ভুলে|মনে নেই|মনে পড়ছে না|forgot|reset|বদলাতে|হারিয়ে|কী হবে|কি হবে)/.test(q)) return (bn
     ? "চিন্তা নেই — এই Demo-তে <b>login-এ password-ই লাগে না</b>, যেকোনো নাম ও মোবাইল নম্বর দিলেই account page খুলবে। Order করতেও account লাগে না — নাম, মোবাইল, ঠিকানা দিলেই হবে। আসল দোকান চালু হলে password reset-এর ব্যবস্থা থাকবে।"
     : "No worry — in this demo <b>login needs no password</b>, any name and mobile number works. Ordering needs no account either.")
-    + `<br><button class="mini-btn" onclick="toggleChat(false);go('account')">${bn ? "Account page" : "Account page"} →</button>`;
+    + `<br><button class="mini-btn tap44" onclick="toggleChat(false);go('account')">${bn ? "Account page" : "Account page"} →</button>`;
   // Trial দেওয়া যাবে কিনা (বাসায় trial নেই — delivery-তে দেখে নেওয়া)
   if (/(trial|ট্রায়াল|ট্রাই করে দেখা|পরে দেখা যাবে|পরিয়ে দেখা|বাসায় পরে দেখা)/.test(q)) return bn
     ? "সত্যি বলতে, <b>বাসায় নিয়ে trial/পরে দেখার আলাদা service নেই</b>। তবে delivery-র সময় পণ্য হাতে নিয়ে রং, size আর কাজ দেখে নিতে পারবেন — না মিললে তখনই ফেরত, টাকা দিতে হবে না। ব্যবহার/ধোয়া না হলে ৭ দিনের মধ্যে size বদলেও নেওয়া যাবে।"
@@ -4502,11 +4735,11 @@ function aiReply(raw){
     if (/হাতা/.test(q)) return (bn
       ? `সত্যি বলতে, <b>হাতার লম্বার মাপ Demo data-তে আলাদা করে দেওয়া নেই</b>${p ? ` — <b>${esc(p.bn)}</b>-এর মাপ: ${esc(productSpec(p).fit)}` : ""}। নির্দিষ্ট পণ্যের নাম/code বললে টিম যাচাই করে জানাবে (01XXX-XXXXXX, Demo)। Size অনুযায়ী হাতা সামান্য এদিক-ওদিক হয়।`
       : `Honestly, <b>sleeve length is not listed separately in this demo data</b>${p ? ` — <b>${esc(p.en)}</b>: ${esc(productSpec(p).fitEn)}` : ""}. Tell me the product name/code and the team will check (01XXX-XXXXXX, Demo).`)
-      + (p ? `<br><button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>` : "");
+      + (p ? `<br><button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>` : "");
     if (p) return (bn
       ? `<b>${esc(p.bn)}</b>-এর মাপ: ${esc(productSpec(p).fit)}। দাম ${money(p.price)}, stock-এ ${p.stock} পিস আছে।`
       : `Measurements for <b>${esc(p.en)}</b>: ${esc(productSpec(p).fitEn)}. Price ${money(p.price)}, ${p.stock} pcs in stock.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>`;
     return bn
       ? "থ্রি পিসের <b>কামিজ সাধারণত ৪৪–৪৬ ইঞ্চি লম্বা</b> হয়, ওড়না ২.৫ গজ — প্রতিটা পণ্যের page-এ মাপ লেখা আছে। নির্দিষ্ট পণ্যের নাম বা code বললে ঠিক মাপটা বলে দিচ্ছি।"
       : "Three-piece <b>kameez are usually 44–46 inches long</b>, dupatta 2.5 yards — measurements are on each product page. Tell me the product name or code for the exact measurement.";
@@ -4576,8 +4809,8 @@ function aiReply(raw){
       .sort((a,b) => b.sold - a.sold).slice(0, 4);
     return (bn ? "পহেলা বৈশাখের জন্য আলাদা নামের collection এখনো সাজানো হয়নি, তবে বৈশাখে মানানসই লাল-সাদা শাড়ি, কুর্তি, থ্রি পিস আর পাঞ্জাবি আছে। কয়েকটা:<br>"
                : "We do not have a separately labelled Pohela Boishakh collection yet, but these red-white sarees, kurtis, three pieces and panjabis suit Boishakh:<br>")
-      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openShop('all')">${bn ? "সব পণ্য দেখুন" : "See all products"} →</button>`;
+      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openShop('all')">${bn ? "সব পণ্য দেখুন" : "See all products"} →</button>`;
   }
   // ভ্যালেন্টাইনের জন্য কী আছে (উপহার সাজেশন, লাল/গোলাপি আগে)
   if (/(ভ্যালেন্টাইন|valentine|ভালোবাসা দিবস|ভালবাসা দিবস)/.test(q) && !/(দাম|price)/.test(q)){
@@ -4585,7 +4818,7 @@ function aiReply(raw){
     const list = [...pool].sort((a,b) => b.sold - a.sold).slice(0, 4);
     return (bn ? "ভ্যালেন্টাইনের উপহার হিসেবে লাল, গোলাপি আর মেরুন রঙের পোশাক সবচেয়ে মানানসই। জনপ্রিয় কয়েকটা:<br>"
                : "For Valentine's, red, pink and maroon outfits make the nicest gifts. Popular picks:<br>")
-      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
       + (bn ? "<br>Checkout-এ gift wrap বেছে নেওয়া যায়, শুভেচ্ছা বার্তা note-এ লিখে দিলেই হবে। কার জন্য আর বাজেট বললে ঠিকমতো বেছে দিচ্ছি।"
             : "<br>Gift wrap is available at checkout. Tell me who it is for and your budget.");
   }
@@ -4595,7 +4828,7 @@ function aiReply(raw){
     if (p && /ওরনা|ওড়না/.test(p.fit || "")) return (bn
       ? `<b>${esc(p.bn)}</b>-এর মাপ: ${esc(p.fit)}। দাম ${money(p.price)}, stock-এ ${p.stock} পিস আছে।`
       : `Measurements for <b>${esc(p.en)}</b>: ${esc(p.fit)}. Price ${money(p.price)}, ${p.stock} pcs in stock.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>`;
     return bn
       ? "থ্রি পিসের ওড়না সাধারণত <b>২.৫ গজ</b> হয় — যেমন আমাদের ঈদ কালেকশন থ্রি পিস (NF-1032)-এর ওড়না ২.৫ গজ, product page-এ মাপ লেখা আছে। সব পণ্যের ওড়নার মাপ Demo data-তে আলাদা করে দেওয়া নেই, তাই নির্দিষ্ট পণ্যের নাম বা code বললে যাচাই করে জানাচ্ছি।"
       : "Three-piece dupattas are usually <b>2.5 yards</b> — e.g. our Eid Collection Three Piece (NF-1032). Not every product lists dupatta length in this demo; tell me the product name or code and I will check.";
@@ -4610,13 +4843,13 @@ function aiReply(raw){
       && /(পাব|আসবে|দেবেন|পাঠাবেন|হবে|get|receive)/.test(q)) return (bn
     ? "সত্যি বলতে, এই Demo-তে <b>আসল SMS পাঠানোর ব্যবস্থা এখনো নেই</b> — order করলে order নম্বরটা screen-এই দেখা যাবে, সেটা দিয়ে website-এর tracking page-এ অবস্থা দেখা যাবে। আসল দোকান চালু হলে order confirm আর delivery-র খবর SMS/call-এ জানানো হবে।"
     : "Honestly, this demo <b>does not send real SMS yet</b> — your order ID appears on screen and works on the tracking page. At launch, confirmation and delivery updates will come by SMS/call.")
-    + `<br><button class="mini-btn" onclick="toggleChat(false);go('track')">${t("track")} →</button>`;
+    + `<br><button class="mini-btn tap44" onclick="toggleChat(false);go('track')">${t("track")} →</button>`;
   // Invoice / রসিদ পাবো কিনা
   if (/(invoice|ইনভয়েস|রসিদ|receipt|বিলের কপি|মেমো)/.test(q)
       && /(পাব|দেবেন|দেওয়া|আছে|হবে|get|give|print|প্রিন্ট)/.test(q)) return (bn
     ? "হ্যাঁ, <b>invoice/রসিদ পাবেন</b> — order-এর পর order নম্বর দিয়ে tracking page-এ order-এর বিবরণ দেখা যাবে, আর দোকানের panel থেকে invoice print করা যায়। দোকান থেকে সরাসরি কিনলে (POS) সঙ্গে সঙ্গে ছাপানো রসিদ দেওয়া হয়। Demo-তে invoice-টাও Demo invoice।"
     : "Yes, you get an <b>invoice/receipt</b> — order details show on the tracking page with your order ID, invoices print from the shop panel, and in-store (POS) purchases get a printed receipt. Demo invoices are demo-only.")
-    + `<br><button class="mini-btn" onclick="toggleChat(false);go('track')">${t("track")} →</button>`;
+    + `<br><button class="mini-btn tap44" onclick="toggleChat(false);go('track')">${t("track")} →</button>`;
   // প্যাকেজিং কেমন
   if (/(প্যাকেজিং|packaging|প্যাকেট কেমন|প্যাকিং|packing|মোরক|মোড়ক)/.test(q)) return bn
     ? "পণ্য যত্নে ভাঁজ করে <b>পরিষ্কার প্যাকেটে</b> পাঠানো হয়, যাতে পথে ধুলো-পানি না লাগে। উপহারের জন্য হলে checkout-এ <b>gift wrap</b> বেছে নেওয়া যায়, শুভেচ্ছা বার্তা note-এ লিখে দিলেই হবে। প্যাকেট ছেঁড়া বা ভেজা অবস্থায় এলে delivery-র সামনেই জানাবেন — পণ্য না মিললে ফেরত দিতে পারবেন, টাকা দিতে হবে না।"
@@ -4625,12 +4858,12 @@ function aiReply(raw){
   if (/(wishlist|wish list|উইশলিস্ট|পছন্দের তালিকা|পছন্দের লিস্ট|save করে রাখা|সেভ করে রাখা)/.test(q)) return (bn
     ? `হ্যাঁ, <b>wishlist (পছন্দের তালিকা) আছে</b> — যেকোনো পণ্যের কার্ডে বা product page-এ হৃদয় (heart) চিহ্নে চাপ দিলেই পণ্যটা পছন্দের তালিকায় যোগ হবে। উপরের header-এর heart icon থেকে তালিকাটা দেখা যাবে${S.wishlist.length ? ` — আপনার তালিকায় এখন <b>${S.wishlist.length}টা পণ্য</b> আছে` : ""}।`
     : `Yes, there is a <b>wishlist</b> — tap the heart on any product card or product page to save it, and open the list from the heart icon in the header${S.wishlist.length ? ` — you currently have <b>${S.wishlist.length} item(s)</b> saved` : ""}.`)
-    + `<br><button class="mini-btn" onclick="toggleChat(false);go('wishlist')">${t("wishlist")} →</button>`;
+    + `<br><button class="mini-btn tap44" onclick="toggleChat(false);go('wishlist')">${t("wishlist")} →</button>`;
   // Compare করা যাবে কিনা (feature site-এ আছেই)
   if (/(compare|তুলনা করা|পাশাপাশি দেখা|পাশাপাশি তুলনা)/.test(q)) return (bn
     ? "হ্যাঁ, <b>compare করা যাবে</b> — পণ্যের কার্ডে \"⇄ Compare\" বোতামে চাপ দিয়ে সর্বোচ্চ <b>৩টা পণ্য</b> বেছে নিলে দাম, rating, size, রং পাশাপাশি রেখে তুলনা দেখা যাবে।"
     : "Yes, you can <b>compare up to 3 products</b> side by side — tap \"⇄ Compare\" on product cards to compare price, rating, sizes and colours.")
-    + `<br><button class="mini-btn" onclick="toggleChat(false);openShop('all')">${bn ? "পণ্য বেছে compare করুন" : "Pick products to compare"} →</button>`;
+    + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openShop('all')">${bn ? "পণ্য বেছে compare করুন" : "Pick products to compare"} →</button>`;
   // ছবি zoom করা যাবে কিনা (feature site-এ আছেই)
   if (/(zoom|জুম|বর করে দেখা|বর করে দেখতে|বড় করে দেখা|কাছ থেকে দেখা)/.test(q)
       && /(ছবি|photo|picture|image|করা|যাবে|দেখা|দেখতে)/.test(q)){
@@ -4638,8 +4871,8 @@ function aiReply(raw){
     return (bn
       ? `হ্যাঁ, <b>ছবি zoom করা যাবে</b> — ${p ? `<b>${esc(p.bn)}</b>-এর ` : "যেকোনো পণ্যের "}product page-এ মূল ছবিতে চাপ দিলেই বড় হয়ে খুলবে, কাপড় আর কাজ কাছ থেকে দেখা যাবে। নিচের ছোট ছবিগুলোতে চাপ দিলে অন্য দিকের ছবিও দেখা যাবে।`
       : `Yes, <b>photos can be zoomed</b> — tap the main photo on ${p ? `the <b>${esc(p.en)}</b>` : "any product"} page to see fabric and work up close, and tap thumbnails for other views.`)
-      + (p ? `<br><button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>`
-           : `<br><button class="mini-btn" onclick="toggleChat(false);openShop('all')">${bn ? "সব পণ্য দেখুন" : "See all products"} →</button>`);
+      + (p ? `<br><button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>`
+           : `<br><button class="mini-btn tap44" onclick="toggleChat(false);openShop('all')">${bn ? "সব পণ্য দেখুন" : "See all products"} →</button>`);
   }
   // নতুন পণ্য কোনগুলো (নতুন কী কী এসেছে-এর আরেক রূপ)
   if (/(নতুন পণ্য|নতুনগুলো|নতুন গুলো|নতুন কালেকশন|new products|new items|new arrivals)/.test(q)
@@ -4649,14 +4882,14 @@ function aiReply(raw){
     const list = [...pool].sort((a,b) => b.sold - a.sold).slice(0, 4);
     return (bn ? `নতুন পণ্য মোট <b>${pool.length}টা</b> — কার্ডে NEW লেখা দেখলেই বুঝবেন। তার মধ্যে কয়েকটা:<br>`
                : `There are <b>${pool.length} new products</b> — look for the NEW badge. A few of them:<br>`)
-      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openShop('all')">${bn ? "সব পণ্য দেখুন" : "See all products"} →</button>`;
+      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openShop('all')">${bn ? "সব পণ্য দেখুন" : "See all products"} →</button>`;
   }
   // Live দেখা যাবে কিনা (Demo-তে live shopping নেই — সৎ উত্তর)
   if (/(লাইভ|\blive\b)/.test(q) && /(দেখা|দেখতে|আসেন|করেন|হয়|আছে|watch|show|shopping)/.test(q)) return (bn
     ? "সত্যি বলতে, এই Demo-তে <b>live দেখানোর ব্যবস্থা এখনো নেই</b> — পণ্যের বড় ছবির gallery আর zoom আছে, সেখান থেকে কাপড় আর কাজ কাছ থেকে দেখা যায়। আসল দোকান চালু হলে Facebook page-এ live-এর খবর আগেই জানানো হবে (এখন link-টা Demo link)।"
     : "Honestly, this demo has <b>no live shopping yet</b> — product galleries have large zoomable photos instead. Live sessions will be announced on the Facebook page at launch (demo link for now).")
-    + `<br><a class="mini-btn" href="https://facebook.com" target="_blank" rel="noopener">Facebook (Demo link) →</a>`;
+    + `<br><a class="mini-btn tap44" href="https://facebook.com" target="_blank" rel="noopener">Facebook (Demo link) →</a>`;
   // TikTok আছে কিনা (Demo-তে TikTok link নেই — সৎ উত্তর)
   if (/(টিকটক|tiktok|tik tok)/.test(q)) return bn
     ? "সত্যি বলতে, এই Demo-তে <b>TikTok-এর link এখনো বসানো হয়নি</b>। এখন Facebook, Instagram, WhatsApp, Messenger আর YouTube icon website-এর topbar/footer-এ আছে — সেগুলোও Demo link, আসল দোকান চালু হলে আসল link বসবে।"
@@ -4701,7 +4934,7 @@ function aiReply(raw){
     return (bn
       ? `${p ? `<b>${esc(p.bn)}</b>-এর ` : "প্রতিটা পণ্যের "}ছবি product page-এর gallery-তে বড় করে (zoom করেও) দেখা যায় — ওগুলোই পণ্যের ছবি। আরো কাছ থেকে দেখতে চাইলে পণ্যের নাম বা code (যেমন NF-1023) লিখে WhatsApp করুন: <b>01XXX-XXXXXX (Demo)</b>, টিম ছবি পাঠিয়ে দেবে।`
       : `${p ? `Photos of <b>${esc(p.en)}</b>` : "Product photos"} are in the product page gallery with zoom. For closer photos, WhatsApp the product name or code to <b>01XXX-XXXXXX (Demo)</b>.`)
-      + (p ? `<br><button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>` : "");
+      + (p ? `<br><button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>` : "");
   }
   // পণ্যের ভিডিও দেখা যাবে কিনা (Demo-তে পণ্যের ভিডিও নেই — সৎ উত্তর)
   if (/(ভিডিও|video)/.test(q)){
@@ -4709,7 +4942,7 @@ function aiReply(raw){
     return (bn
       ? `সত্যি বলতে, এই Demo website-এ <b>পণ্যের ভিডিও এখনো নেই</b> — product page-এ বড় ছবির gallery আর zoom আছে, সেখান থেকে কাপড় আর কাজ কাছ থেকে দেখা যায়। ভিডিও দেখতে চাইলে পণ্যের নাম/code লিখে WhatsApp করুন: <b>01XXX-XXXXXX (Demo)</b>।`
       : `Honestly, this demo has <b>no product videos yet</b> — the product page gallery has large zoomable photos. WhatsApp the product name/code to <b>01XXX-XXXXXX (Demo)</b> for a video.`)
-      + (p ? `<br><button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>` : "");
+      + (p ? `<br><button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>` : "");
   }
   // পণ্য হাতে পেয়ে দেখে/খুলে নেওয়া যাবে কিনা
   if (/(হাতে পেয়ে দেখে|খুলে দেখা|খুলে দেখে|দেখে নেওয়া|দেখে নিতে|চেক করে নেওয়া|check করে|খুলে চেক|চেক.*before|before paying|inspect)/.test(q)
@@ -4732,7 +4965,7 @@ function aiReply(raw){
     return (bn
       ? `দামটা সবার জন্য একই রাখা হয়, তবে ছাড়ের ব্যবস্থা আছে: <b>WELCOME10</b> coupon-এ ১০% ছাড়${p ? ` — <b>${esc(p.bn)}</b> ${money(p.price)}-এর বদলে <b>${money(off)}</b> পড়বে` : ""}, EID15-এ ১৫% ছাড়, আর ২টা+ পণ্যে delivery ফ্রি। Cart/checkout-এর coupon ঘরে code লিখলেই ছাড় বাদ যাবে।`
       : `Prices are the same for everyone, but discounts exist: <b>WELCOME10</b> for 10% off${p ? ` — <b>${esc(p.en)}</b> becomes <b>${money(off)}</b> instead of ${money(p.price)}` : ""}, EID15 for 15% off, free delivery on 2+ items.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "WELCOME10 চালু করুন" : "Apply WELCOME10"} →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "WELCOME10 চালু করুন" : "Apply WELCOME10"} →</button>`;
   }
   // আবার কবে আসবে এই পণ্য (restock — তারিখ বানিয়ে বলা হবে না)
   if (/(আবার কবে আসবে|কবে আবার আসবে|আবার আসবে|আবার কবে পাব|restock|নতুন stock কবে|stock কবে আসবে|কবে stock আসবে)/.test(q)){
@@ -4740,11 +4973,11 @@ function aiReply(raw){
     if (p && p.stock > 0) return (bn
       ? `<b>${esc(p.bn)}</b> এখনো stock-এ আছে — <b>${p.stock} পিস</b>, দাম ${money(p.price)}। আবার আসার অপেক্ষা করতে হবে না, এখনই order করতে পারবেন।`
       : `<b>${esc(p.en)}</b> is still in stock — <b>${p.stock} pcs</b>, ${money(p.price)}. No need to wait.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);orderNow(${p.id})">${t("orderNow")}</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);orderNow(${p.id})">${t("orderNow")}</button>`;
     return (bn
       ? `${p ? `<b>${esc(p.bn)}</b> ` : "পণ্যটা "}আবার কবে আসবে সেই তারিখটা এখনই নিশ্চিত বলা যাচ্ছে না — বানিয়ে বলতে চাই না। Product page-এ "Stock এলে জানান" ঘরে মোবাইল নম্বর দিলে stock এলেই message পাবেন।`
       : `We cannot confirm the restock date yet — leave your mobile number in the back-in-stock box on the product page and we will message you when it returns.`)
-      + (p ? `<br><button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>` : "");
+      + (p ? `<br><button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>` : "");
   }
   // পূজার collection (আলাদা label নেই — পূজায় মানানসই পোশাক সৎভাবে)
   if (/(পূজা|পুজা|দুর্গা|durga)/.test(q) && !/(দাম|price)/.test(q)){
@@ -4752,8 +4985,8 @@ function aiReply(raw){
       .sort((a,b) => b.sold - a.sold).slice(0, 4);
     return (bn ? "পূজার জন্য আলাদা নামের collection এখনো সাজানো হয়নি, তবে পূজায় মানানসই শাড়ি, কুর্তি আর থ্রি পিস আছে। জনপ্রিয় কয়েকটা:<br>"
                : "We do not have a separately labelled Puja collection yet, but these sarees, kurtis and three pieces suit Puja:<br>")
-      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openCollection('women')">${bn ? "মেয়েদের সব পোশাক দেখুন" : "See women's collection"} →</button>`;
+      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openCollection('women')">${bn ? "মেয়েদের সব পোশাক দেখুন" : "See women's collection"} →</button>`;
   }
   // রিভিউ দেখা যাবে কিনা
   if (/(রিভিউ|review)/.test(q) && /(দেখা|দেখতে|কোথায়|আছে|পাব|কেমন|rating|রেটিং|see|show|read|where)/.test(q)){
@@ -4761,11 +4994,11 @@ function aiReply(raw){
     if (p) return (bn
       ? `হ্যাঁ, <b>${esc(p.bn)}</b>-এর rating <b>${p.rating}★</b>, মোট <b>${p.reviews}টা রিভিউ</b> আছে। Product page-এর নিচে রিভিউগুলো পড়া যাবে, নিজেও রিভিউ লিখতে পারবেন। সত্যি বলতে, Demo-তে রিভিউগুলো Demo রিভিউ — আসল দোকানে আসল ক্রেতার রিভিউ বসবে।`
       : `Yes, <b>${esc(p.en)}</b> is rated <b>${p.rating}★</b> with <b>${p.reviews} reviews</b> on its product page. Honestly, these are demo reviews in this demo.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>`;
     return (bn
       ? "হ্যাঁ, রিভিউ দেখা যাবে — প্রতিটা product page-এ rating আর রিভিউ আছে, homepage-এর নিচেও ক্রেতাদের রিভিউ সাজানো আছে। সত্যি বলতে, Demo-তে এগুলো Demo রিভিউ — আসল দোকান চালু হলে আসল ক্রেতার রিভিউ বসবে।"
       : "Yes — every product page has ratings and reviews, and the homepage shows customer reviews. Honestly, these are demo reviews in this demo.")
-      + `<br><button class="mini-btn" onclick="toggleChat(false);go('home')">${bn ? "Homepage-এ রিভিউ দেখুন" : "See reviews on homepage"} →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);go('home')">${bn ? "Homepage-এ রিভিউ দেখুন" : "See reviews on homepage"} →</button>`;
   }
   // কতদিন ধরে ব্যবসা করছেন (Demo-তে ইতিহাস নেই — বছর বানিয়ে বলা হবে না)
   if (/(ব্যবসা|প্রতিষ্ঠা|কত বছর|since when|how long.*business)/.test(q)
@@ -4777,7 +5010,7 @@ function aiReply(raw){
       && !/(দাম|price)/.test(q)) return (bn
     ? "হ্যাঁ, <b>সীমিত সময়ের অফার চলছে</b> — ছাড়ের পণ্য homepage-এ countdown-সহ দেখা যায় (countdown-টা Demo, প্রতিদিন রাত ১২টায় নতুন করে শুরু হয়)। তার সঙ্গে WELCOME10 coupon-এ ১০% ছাড় আর ২টা+ পণ্যে delivery ফ্রি।"
     : "Yes, <b>limited-time offers are live</b> — see the discounted items and countdown on the homepage (the countdown is a demo and restarts at midnight daily). Plus 10% off with WELCOME10 and free delivery on 2+ items.")
-    + `<br><button class="mini-btn" onclick="toggleChat(false);openOffer()">${bn ? "অফারের পণ্য দেখুন" : "See offer items"} →</button>`;
+    + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openOffer()">${bn ? "অফারের পণ্য দেখুন" : "See offer items"} →</button>`;
   // ভেবে জানাচ্ছি / দেখে বলছি (কথা শেষ করা)
   if (/(ভেবে জানাচ্ছি|ভেবে জানাব|ভেবে জানাই|দেখে জানাচ্ছি|দেখে জানাই|দেখে বলছি|চিন্তা করে জানাব|চিন্তা করে জানাই|পরে জানাচ্ছি)/.test(q)) return bn
     ? "ঠিক আছে, ভেবে জানালেই হবে — কোনো তাড়া নেই। দাম, size বা order নিয়ে কিছু জানতে চাইলে এখানেই লিখুন, সঙ্গে সঙ্গে উত্তর দিচ্ছি। ধন্যবাদ!"
@@ -4792,7 +5025,7 @@ function aiReply(raw){
       && /(message|মেসেজ|দেওয়া|পাঠানো|যোগাযোগ|কথা|জিজ্ঞেস|order|অর্ডার|করা|যাবে)/.test(q)) return (bn
     ? "হ্যাঁ, <b>Messenger-এ message দেওয়া যাবে</b> — website-এর উপরের topbar বা footer-এ Messenger icon-এ চাপ দিলেই chat খুলবে। সত্যি বলতে, এই Demo-তে link-টা এখনো Demo link; আসল page চালু হলে এখানেই বসবে। পণ্যের নাম বা code (যেমন NF-1023) পাঠালে দাম আর stock জানিয়ে দেওয়া হবে। চাইলে এখানকার AI chat-এও এখনই জিজ্ঞেস করতে পারেন, সকাল ৯টা–রাত ১০টা টিমও উত্তর দেবে।"
     : "Yes, you can <b>message us on Messenger</b> — tap the Messenger icon in the topbar or footer. Honestly, this demo link will be replaced with the real page at launch. Send the product name or code (e.g. NF-1023).")
-    + `<br><a class="mini-btn" href="https://m.me" target="_blank" rel="noopener">Messenger (Demo link) →</a>`;
+    + `<br><a class="mini-btn tap44" href="https://m.me" target="_blank" rel="noopener">Messenger (Demo link) →</a>`;
   // দোকান কোথায় / ঠিকানা কোথায়
   if (/(দোকান|শোরুম|showroom|shop|outlet)/.test(q)
       && /(কোথায়|কোন জায়গায়|ঠিকানা|where|location|address)/.test(q)) return bn
@@ -4834,12 +5067,12 @@ function aiReply(raw){
   if (/হলুদ/.test(q) && /(জন্য|অনুষ্ঠান|গায়ে|কিছু|আছে|চাই|পোশাক|জামা|শারি|শাড়ি|কুর্তি|থ্রি|পাঞ্জাবি|গেঞ্জি)/.test(q)
       && !(match.list.length === 1 && /দাম|price/.test(q))){
     let pool = S.products.filter(p => (p.colors || []).some(c => aiNorm(c).includes("হলুদ")) || aiNorm(p.bn).includes("হলুদ"));
-    if (catHit) { const f = pool.filter(p => p.cat === catHit.id); if (f.length) pool = f; }
+    if (catHit) { const f = pool.filter(p => productInCat(p, catHit.id)); if (f.length) pool = f; }
     if (pool.length){
       const list = [...pool].sort((a,b) => b.sold - a.sold).slice(0, 4);
       return (bn ? `হ্যাঁ, হলুদের জন্য হলুদ রঙের পোশাক আছে — মোট <b>${pool.length}টা পণ্যে</b> হলুদ রং পাবেন:<br>`
                  : `Yes, we have yellow outfits for Holud — <b>${pool.length} products</b> come in yellow:<br>`)
-        + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} (রং: ${esc(p.colors.join(", "))}) <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+        + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} (রং: ${esc(p.colors.join(", "))}) <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
         + (bn ? "<br>কার জন্য (মেয়ে/ছেলে) আর বাজেট বললে ঠিকমতো বেছে দিচ্ছি।" : "<br>Tell me who it is for and your budget.");
     }
     return bn ? "দুঃখিত, হলুদ রঙের পোশাক এখন সংগ্রহে নেই। অন্য রং দেখতে চাইলে বলুন।"
@@ -4855,15 +5088,15 @@ function aiReply(raw){
   if (budgetM && !/মোট|সব মিলিয়ে|total/.test(q)){
     const amount = Number(budgetM[1]);
     let pool = S.products.filter(p => p.price <= amount && p.stock > 0);
-    if (catHit) pool = pool.filter(p => p.cat === catHit.id);
+    if (catHit) pool = pool.filter(p => productInCat(p, catHit.id));
     if (pool.length){
       const list = [...pool].sort((a,b) => b.sold - a.sold).slice(0, 4);
       return (bn ? `<b>${money(amount)}-এর মধ্যে</b> ${catHit ? esc(catHit.bn) + "-এর " : ""}মোট <b>${pool.length}টা পণ্য</b> পাবেন। জনপ্রিয় কয়েকটা:<br>`
                  : `Within <b>${money(amount)}</b> you can get <b>${pool.length} products</b>. Popular picks:<br>`)
-        + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+        + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
         + (bn ? "<br>২টা+ পণ্য একসঙ্গে নিলে delivery ফ্রি, আর WELCOME10 coupon-এ ১০% ছাড়ও আছে।" : "<br>Free delivery on 2+ items, plus 10% off with WELCOME10.");
     }
-    const cheapest = [...(catHit ? S.products.filter(p => p.cat === catHit.id && p.stock > 0)
+    const cheapest = [...(catHit ? S.products.filter(p => productInCat(p, catHit.id) && p.stock > 0)
                                   : S.products.filter(p => p.stock > 0))]
       .sort((a,b) => a.price - b.price)[0]
       || [...S.products].sort((a,b) => a.price - b.price)[0];
@@ -4879,8 +5112,8 @@ function aiReply(raw){
     const list = [...pool].sort((a,b) => b.sold - a.sold).slice(0, 4);
     return (bn ? `নতুন এসেছে মোট <b>${pool.length}টা পণ্য</b>। তার মধ্যে কয়েকটা:<br>`
                : `<b>${pool.length} new arrivals</b>. A few of them:<br>`)
-      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openShop('all')">${bn ? "সব পণ্য দেখুন" : "See all products"} →</button>`;
+      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openShop('all')">${bn ? "সব পণ্য দেখুন" : "See all products"} →</button>`;
   }
   // পরে জানাব / ভেবে জানাই (কথা শেষ করা)
   if (/(পরে জানাব|পরে জানাই|ভেবে জানাব|দেখে জানাব|জানিয়ে দেব|let you know later)/.test(q)
@@ -4907,7 +5140,7 @@ function aiReply(raw){
     return (bn
       ? `হ্যাঁ, আমাদের <b>${soc[0]} page</b> আছে — website-এর উপরের topbar আর footer-এ ${soc[0]} icon-এ চাপ দিলেই যাওয়া যাবে। সত্যি বলতে, এই Demo-তে link-টা এখনো Demo link; আসল page-এর link দোকান চালু হলে এখানেই বসবে। নতুন পোশাক আর অফারের খবর page-এই আগে দেওয়া হবে।`
       : `Yes, we have a <b>${soc[0]} page</b> — tap the ${soc[0]} icon in the topbar or footer. Honestly, this demo link will be replaced with the real page link at launch.`)
-      + `<br><a class="mini-btn" href="${soc[1]}" target="_blank" rel="noopener">${soc[0]} (Demo link) →</a>`;
+      + `<br><a class="mini-btn tap44" href="${soc[1]}" target="_blank" rel="noopener">${soc[0]} (Demo link) →</a>`;
   }
   // মেয়েদের/ছেলেদের জন্য কী আছে / collection দেখাও
   const genderAsk = /(মেয়েদের|মহিলাদের|মেয়েদের জন্য|women|ladies|female|meyeder|mohilader)/.test(q) ? "women"
@@ -4917,14 +5150,14 @@ function aiReply(raw){
     const pool = S.products.filter(p => p.gender === genderAsk);
     const cats = [...new Set(pool.map(p => p.cat))]
       .map(id => CATEGORIES.find(c => c.id === id)).filter(Boolean);
-    const catText = cats.map(c => `${bn ? esc(c.bn) : esc(c.en)} (${pool.filter(p => p.cat === c.id).length}টা)`).join(", ");
+    const catText = cats.map(c => `${bn ? esc(c.bn) : esc(c.en)} (${pool.filter(p => productInCat(p, c.id)).length}টা)`).join(", ");
     const list = [...pool].sort((a,b) => b.sold - a.sold).slice(0, 3);
     const prices = pool.map(p => p.price);
     return (bn
       ? `${genderAsk === "women" ? "মেয়েদের" : "ছেলেদের"} জন্য মোট <b>${pool.length}টা পণ্য</b> আছে — ${catText}। দাম ${money(Math.min(...prices))} থেকে ${money(Math.max(...prices))} পর্যন্ত। জনপ্রিয় কয়েকটা:<br>`
       : `We have <b>${pool.length} items</b> for ${genderAsk === "women" ? "women" : "men"} — ${catText}. Prices ${money(Math.min(...prices))} – ${money(Math.max(...prices))}. Popular picks:<br>`)
-      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openCollection('${genderAsk}')">${bn ? (genderAsk === "women" ? "মেয়েদের সব পোশাক দেখুন" : "ছেলেদের সব পোশাক দেখুন") : "See the full collection"} →</button>`;
+      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openCollection('${genderAsk}')">${bn ? (genderAsk === "women" ? "মেয়েদের সব পোশাক দেখুন" : "ছেলেদের সব পোশাক দেখুন") : "See the full collection"} →</button>`;
   }
   // --- Round 4 সপ্তম fix: verify6-এর 3 fallback + 2 আংশিক ---
   // কার্ডে / online payment নিরাপদ কিনা (Demo-তে আসল card নম্বর চাওয়া হয় না)
@@ -4972,8 +5205,8 @@ function aiReply(raw){
     if (p) return (bn
       ? `<b>${esc(p.bn)}</b> (পণ্য কোড ${p.code}) — দাম <b>${money(p.price)}</b>${p.old ? `, আগের দাম ${money(p.old)}` : ""}। এখন <b>${p.stock} পিস</b> stock-এ আছে। Size: ${esc((p.sizes || []).join(", "))}। রং: ${esc(p.colors.join(", "))}।`
       : `<b>${esc(p.en)}</b> (code ${p.code}) — <b>${money(p.price)}</b>${p.old ? `, was ${money(p.old)}` : ""}. <b>${p.stock} pcs</b> in stock. Sizes: ${esc((p.sizes || []).join(", "))}.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>
-         <button class="mini-btn" onclick="toggleChat(false);orderNow(${p.id})">${t("orderNow")}</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>
+         <button class="mini-btn tap44" onclick="toggleChat(false);orderNow(${p.id})">${t("orderNow")}</button>`;
     return bn ? `NF-${codeMatch[1]} code-এর কোনো পণ্য পাইনি। পণ্যের page-এ লেখা code-টা আবার দেখে পাঠান। (Order নম্বর হলে সেটা DEMO- দিয়ে শুরু হয় বা NF-এর পর বেশি সংখ্যা থাকে।)`
               : `No product found with code NF-${codeMatch[1]}. Please check the code on the product page.`;
   }
@@ -4983,7 +5216,7 @@ function aiReply(raw){
     ? `হ্যাঁ, <b>${couponHit}</b> coupon-এ <b>${COUPONS[couponHit]}% ছাড়</b> পাবেন। Cart বা checkout-এর coupon ঘরে code-টা লিখে Apply করলেই ছাড় হিসাব থেকে বাদ যাবে।`
     : `Yes, <b>${couponHit}</b> gives <b>${COUPONS[couponHit]}% off</b>. Enter it in the coupon box at cart/checkout and tap Apply.`)
     + (couponHit === "WELCOME10"
-      ? `<br><button class="mini-btn" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "এখনই ছাড় চালু করুন" : "Apply it now"} →</button>` : "");
+      ? `<br><button class="mini-btn tap44" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "এখনই ছাড় চালু করুন" : "Apply it now"} →</button>` : "");
   // --- Round 4 পঞ্চম fix: আগের fallback/আংশিক প্রশ্নগুলো ---
   // Coupon-এর তালিকা চাওয়া (নির্দিষ্ট code নয়)
   if ((/(coupon|কুপন)/.test(q) && /(কী কী|কি কি|কোন কোন|তালিকা|list|আছে|ache)/.test(q))
@@ -4991,7 +5224,7 @@ function aiReply(raw){
     ? "আমাদের couponগুলো:<br>" + Object.keys(COUPONS).map(c => `• <b>${c}</b> — ${COUPONS[c]}% ছাড়`).join("<br>")
       + "<br>Cart/checkout-এর coupon ঘরে code লিখে Apply করলেই ছাড় বাদ যাবে। ২টা+ পণ্যে delivery-ও ফ্রি।"
     : "Our coupons:<br>" + Object.keys(COUPONS).map(c => `• <b>${c}</b> — ${COUPONS[c]}% off`).join("<br>"))
-    + `<br><button class="mini-btn" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "WELCOME10 চালু করুন" : "Apply WELCOME10"} →</button>`;
+    + `<br><button class="mini-btn tap44" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "WELCOME10 চালু করুন" : "Apply WELCOME10"} →</button>`;
   // --- Round 4 ষষ্ঠ fix: verify5-এর বাকি fallback/আংশিক ---
   // WhatsApp-এ message/order করা যাবে কিনা (Banglishসহ)
   if (/(whatsapp|হোয়াটসঅ্যাপ|হোয়াটসঅ্যাপ)/.test(q)
@@ -5044,7 +5277,7 @@ function aiReply(raw){
       && !/পাব|আগে|delivery|পৌঁছ/.test(q)
       && !/(কী|কি)\s*(নেওয়া|নেব|দেব|কিনব)/.test(q)){
     const list = S.products.filter(p => /ঈদ|eid/i.test(p.bn + " " + p.kw))
-      .concat(S.products.filter(p => p.cat === "panjabi")).slice(0, 4);
+      .concat(S.products.filter(p => productInCat(p, "panjabi"))).slice(0, 4);
     const newCount = S.products.filter(p => p.isNew).length;
     return (bn ? (/নতুন|এসেছে/.test(q)
         ? `হ্যাঁ, <b>ঈদের জন্য নতুন কালেকশন এসেছে</b> — নতুন পণ্য মোট <b>${newCount}টা</b> (কার্ডে NEW লেখা), তার মধ্যে ঈদের জন্য জনপ্রিয় কয়েকটা:<br>`
@@ -5052,15 +5285,16 @@ function aiReply(raw){
       : (/নতুন|এসেছে|new/.test(q)
         ? `Yes, a <b>new Eid collection has arrived</b> — <b>${newCount} new products</b> in total (NEW badge). Popular Eid picks:<br>`
         : "Yes, our Eid collection includes:<br>"))
-      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
+      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
   }
   // গরমের হালকা পোশাক
   if (/(গরম|summer)/.test(q) && /(হালকা|পোশাক|জামা|কী|কি|আছে|চাই)/.test(q) && !/দাম|price|শীত|winter/.test(q)){
-    const list = S.products.filter(p => p.season === "summer" || p.cat === "summer")
-      .concat(S.products.filter(p => p.cat === "tshirt" || p.cat === "pajama")).slice(0, 4);
+    const list = [...new Map(S.products.filter(p => productInCat(p, "summer"))
+      .concat(S.products.filter(p => productInCat(p, "tshirt") || productInCat(p, "pajama")))
+      .map(p => [p.id, p])).values()].slice(0, 4);
     return (bn ? "গরমের জন্য হালকা কটনের পোশাক আছে:<br>" : "Light cotton wear for summer:<br>")
-      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openCollection('summer')">${bn ? "গরমের সব পোশাক" : "All summer wear"} →</button>`;
+      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openCollection('summer')">${bn ? "গরমের সব পোশাক" : "All summer wear"} →</button>`;
   }
   // লম্বা বাক্যে মোট হিসাব: নির্দিষ্ট পণ্য / category + delivery সহ মোট
   // (জেলা/ঢাকা handler-এর আগে নয়, কিন্তু ওগুলো মোট প্রশ্নে থামে বলে এখানে আসে;
@@ -5079,30 +5313,28 @@ function aiReply(raw){
       return (bn
         ? `<b>${esc(p.bn)}</b> ${qty}টার দাম ${money(p.price * qty)} (${money(p.price)} × ${qty})। Delivery (${where}): ${del ? money(del) : "ফ্রি (২টা+ পণ্য)"}। <b>সব মিলিয়ে মোট ${money(p.price * qty + del)}</b>। ক্যাশ অন ডেলিভারিতে পণ্য হাতে পেয়ে টাকা দেবেন।`
         : `<b>${esc(p.en)}</b> × ${qty} = ${money(p.price * qty)}, delivery ${del ? money(del) : "free"}. <b>Total ${money(p.price * qty + del)}</b>.`)
-        + `<br><button class="mini-btn" onclick="toggleChat(false);orderNow(${p.id})">${t("orderNow")}</button>`;
+        + `<br><button class="mini-btn tap44" onclick="toggleChat(false);orderNow(${p.id})">${t("orderNow")}</button>`;
     }
     // category-র মোট: প্রতিটা পণ্যের মোট আলাদা করে (শুধু charge/range নয়)
-    const list = (match.list.length ? match.list : S.products.filter(p => p.cat === catHit.id)).slice(0, 4);
+    const list = (match.list.length ? match.list : S.products.filter(p => productInCat(p, catHit.id))).slice(0, 4);
     return (bn
       ? `${catHit ? esc(catHit.bn) : "এই পণ্য"} ${qty}টা করে ${where} পাঠালে মোট হিসাব (delivery ${del ? money(del) : "ফ্রি, ২টা+ পণ্য"}):<br>`
       : `Totals for ${qty} item(s), delivery ${del ? money(del) : "free"}:<br>`)
-      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} × ${qty}${del ? " + delivery " + money(del) : ""} = <b>মোট ${money(p.price * qty + del)}</b> <button class="mini-btn" onclick="toggleChat(false);orderNow(${p.id})">${t("orderNow")}</button>`).join("<br>");
+      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} × ${qty}${del ? " + delivery " + money(del) : ""} = <b>মোট ${money(p.price * qty + del)}</b> <button class="mini-btn tap44" onclick="toggleChat(false);orderNow(${p.id})">${t("orderNow")}</button>`).join("<br>");
   }
   // নির্দিষ্ট size আছে কিনা (সেজ হুডির XL আছে?)
   const sizeAsk = raw.toUpperCase().match(/\b(XXXL|3XL|XXL|XL|M|L|S)\b/);
   // Size-এর মাপ / size chart (M size-এর মাপ কত — পোশাকের মাপ, শরীরের মাপ নয়)
   if ((sizeAsk && /(মাপ|কত ইঞ্চি|measurement|chart|guide|বুক কত|লম্বা কত|কোমর কত)/.test(q))
       || /(size chart|size guide|মাপের তালিকা|মাপের chart|সাইজ চার্ট|সাইজ গাইড)/.test(q)){
-    const CHART = { M:[40,28,"30–32","৩৮"], L:[42,29,"32–34","৪০–৪২"],
-      XL:[44,30,"34–36","৪৩–৪৪"], XXL:[46,31,"36–38","৪৫–৪৬"], "3XL":[46,31,"36–38","৪৫–৪৬"], XXXL:[46,31,"36–38","৪৫–৪৬"] };
+    const CHART = { S:[SIZE_GUIDE.garmentChest.S,27,"28","৩৬"], M:[SIZE_GUIDE.garmentChest.M,28,"30","৩৮"],
+      L:[SIZE_GUIDE.garmentChest.L,29,"32","৪০"], XL:[SIZE_GUIDE.garmentChest.XL,30,"34","৪২"],
+      XXL:[SIZE_GUIDE.garmentChest.XXL,31,"36","৪৪"], "3XL":[46,31,"36","৪৪"], XXXL:[46,31,"36","৪৪"] };
     const row = sizeAsk ? CHART[sizeAsk[1]] : null;
-    if (sizeAsk && sizeAsk[1] === "S") return bn
-      ? "সত্যি বলতে, <b>S size আমাদের সংগ্রহে নেই</b> — size শুরু <b>M</b> থেকে (M/L/XL, ছেলেদের পোশাকে XXL পর্যন্ত)। M-এর পোশাকের বুক ৪০ ইঞ্চি, লম্বা ২৮ ইঞ্চি — শরীরের বুক ৩৮ ইঞ্চি হলে M মানাবে। বুকের মাপ বললে কোন size হবে বলে দিচ্ছি। (Demo মাপ)"
-      : "Honestly, <b>size S is not available</b> — sizes start at <b>M</b> (M/L/XL, up to XXL for men). M garment chest is 40 inches, length 28 inches. (Demo measurements)";
     return (bn
-      ? `${row ? `<b>${sizeAsk[1]} size-এর মাপ:</b> পোশাকের বুক <b>${row[0]} ইঞ্চি</b>, লম্বা <b>${row[1]} ইঞ্চি</b>, প্যান্টের কোমর ${row[2]} ইঞ্চি। শরীরের বুক ${row[3]} ইঞ্চি হলে সাধারণত ${sizeAsk[1]} মানাবে।<br>` : ""}Size chart (পোশাকের মাপ):<br>• <b>M</b> — বুক ৪০, লম্বা ২৮, কোমর ৩০–৩২<br>• <b>L</b> — বুক ৪২, লম্বা ২৯, কোমর ৩২–৩৪<br>• <b>XL</b> — বুক ৪৪, লম্বা ৩০, কোমর ৩৪–৩৬<br>• <b>XXL</b> — বুক ৪৬, লম্বা ৩১, কোমর ৩৬–৩৮<br>মনে রাখবেন, এটা <b>পোশাকের মাপ</b>, শরীরের মাপ নয় — পোশাক শরীরের চেয়ে একটু ঢিলা থাকে। সন্দেহ হলে এক size বড় নিন। (Demo মাপ)`
-      : `${row ? `<b>${sizeAsk[1]} measurements:</b> garment chest <b>${row[0]} inches</b>, length <b>${row[1]} inches</b>, pant waist ${row[2]} inches.<br>` : ""}Size chart (garment measurements):<br>• <b>M</b> — chest 40, length 28, waist 30–32<br>• <b>L</b> — chest 42, length 29, waist 32–34<br>• <b>XL</b> — chest 44, length 30, waist 34–36<br>• <b>XXL</b> — chest 46, length 31, waist 36–38<br>These are <b>garment</b> measurements, not body measurements. (Demo measurements)`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);sizeGuide()">Size Guide →</button>`;
+      ? `${row ? `<b>${sizeAsk[1]} size-এর মাপ:</b> পোশাকের বুক <b>${row[0]} ইঞ্চি</b>, লম্বা <b>${row[1]} ইঞ্চি</b>, প্যান্টের কোমর ${row[2]} ইঞ্চি। শরীরের বুক ${row[3]} ইঞ্চি হলে সাধারণত ${sizeAsk[1]} মানাবে।<br>` : ""}Size chart (পোশাকের মাপ):<br>• <b>S</b> — বুক ৩৮, লম্বা ২৭, কোমর ২৮<br>• <b>M</b> — বুক ৪০, লম্বা ২৮, কোমর ৩০<br>• <b>L</b> — বুক ৪২, লম্বা ২৯, কোমর ৩২<br>• <b>XL</b> — বুক ৪৪, লম্বা ৩০, কোমর ৩৪<br>• <b>XXL</b> — বুক ৪৬, লম্বা ৩১, কোমর ৩৬<br>মনে রাখবেন, এটা <b>পোশাকের মাপ</b>, শরীরের মাপ নয় — পোশাক শরীরের চেয়ে একটু ঢিলা থাকে। সন্দেহ হলে এক size বড় নিন। (Demo মাপ)`
+      : `${row ? `<b>${sizeAsk[1]} measurements:</b> garment chest <b>${row[0]} inches</b>, length <b>${row[1]} inches</b>, pant waist ${row[2]} inches.<br>` : ""}Size chart (garment measurements):<br>• <b>S</b> — chest 38, length 27, waist 28<br>• <b>M</b> — chest 40, length 28, waist 30<br>• <b>L</b> — chest 42, length 29, waist 32<br>• <b>XL</b> — chest 44, length 30, waist 34<br>• <b>XXL</b> — chest 46, length 31, waist 36<br>These are <b>garment</b> measurements, not body measurements. (Demo measurements)`)
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);sizeGuide()">Size Guide →</button>`;
   }
   if (match.list.length === 1 && sizeAsk && /(আছে|পাওয়া|পাব|available|হবে|মিলবে|দরকার|চাই|লাগবে|\bget\b|\bhave\b)/.test(q)){
     const p = match.list[0], has = (p.sizes || []).includes(sizeAsk[1]);
@@ -5110,18 +5342,18 @@ function aiReply(raw){
       ? has ? `হ্যাঁ, <b>${esc(p.bn)}</b>-এর <b>${sizeAsk[1]}</b> size আছে (stock ${p.stock} পিস)। Size পাবেন: ${esc((p.sizes || []).join(", "))}। দাম ${money(p.price)}।`
             : `দুঃখিত, <b>${esc(p.bn)}</b>-এর ${sizeAsk[1]} size নেই। আছে: ${esc((p.sizes || []).join(", "))}।`
       : has ? `Yes, <b>${esc(p.en)}</b> is available in <b>${sizeAsk[1]}</b>.` : `Sorry, ${sizeAsk[1]} is not available for ${esc(p.en)}.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>`;
   }
   // শুধু size জিজ্ঞেস, কোন product বলা নেই ("XL আছে?")
   if (sizeAsk && match.list.length !== 1 && /(আছে|পাওয়া|পাব|available|হবে|মিলবে|দরকার|চাই|লাগবে|ache|\bget\b|\bhave\b)/.test(q)){
     let pool = S.products.filter(p => (p.sizes || []).includes(sizeAsk[1]) && p.stock > 0);
-    if (catHit) pool = pool.filter(p => p.cat === catHit.id);
+    if (catHit) pool = pool.filter(p => productInCat(p, catHit.id));
     if (pool.length){
       const list = [...pool].sort((a,b) => b.sold - a.sold).slice(0, 4);
       return (bn
         ? `হ্যাঁ, <b>${sizeAsk[1]}</b> size আছে — ${catHit ? esc(catHit.bn) + "-এর " : ""}মোট <b>${pool.length}টা পণ্যে</b> এই size পাবেন। জনপ্রিয় কয়েকটা:<br>`
         : `Yes, size <b>${sizeAsk[1]}</b> is available in <b>${pool.length} products</b>. Popular picks:<br>`)
-        + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} (stock ${p.stock} পিস) <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+        + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} (stock ${p.stock} পিস) <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
         + (bn ? "<br>কোন পণ্যটা চান বলুন, stock আর দাম নিশ্চিত করে দিচ্ছি।" : "<br>Tell me which product you want.");
     }
     return bn ? `দুঃখিত, ${sizeAsk[1]} size-এর কোনো পণ্য এখন stock-এ নেই। অন্য size দেখতে চাইলে বলুন।`
@@ -5132,7 +5364,7 @@ function aiReply(raw){
   if (waist){
     const list = S.products.filter(p => (p.sizes || []).includes(waist[1]));
     if (list.length) return (bn ? `হ্যাঁ, কোমর ${waist[1]} size-এর প্যান্ট আছে:<br>` : `Yes, waist ${waist[1]} pants:<br>`)
-      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
+      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
   }
   // শাড়ি কয় হাত
   if (/(কয় হাত|কত হাত|হাত কত)/.test(q)) return bn
@@ -5157,18 +5389,18 @@ function aiReply(raw){
     const p = match.list[0];
     return (bn ? `বিয়ের জন্য এইটা খুব মানাবে: <b>${esc(p.bn)}</b> — দাম <b>${money(p.price)}</b>${p.old ? ` (আগের দাম ${money(p.old)})` : ""}, stock ${p.stock} পিস। রং: ${esc(p.colors.join(", "))}।`
                : `For the wedding: <b>${esc(p.en)}</b> — <b>${money(p.price)}</b>.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>
-         <button class="mini-btn" onclick="toggleChat(false);orderNow(${p.id})">${t("orderNow")}</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")} →</button>
+         <button class="mini-btn tap44" onclick="toggleChat(false);orderNow(${p.id})">${t("orderNow")}</button>`;
   }
   // বিয়ের পোশাক (বউ = স্ত্রী, বিয়ে নয় — "বউয়ের জন্য শাড়ি সাজেশন" স্ত্রীর সাজেশনেই যাবে;
   // বিয়ের কথা স্পষ্ট থাকলেই ব্রাইডাল, যেমন "বউয়ের বিয়ের শাড়ি" / "কনের শাড়ি")
   if (/বিয়ে|বিয়ের|wedding|কনের|কনে সাজ|বউ সাজ/.test(q)){
-    const list = S.products.filter(p => p.cat === "bridal" || p.cat === "saree")
+    const list = S.products.filter(p => productInCat(p, "bridal") || productInCat(p, "saree"))
       .sort((a,b) => b.sold - a.sold).slice(0, 3);
     return (bn ? "বিয়ের জন্য আমাদের ব্রাইডাল আর শাড়ির collection আছে। জনপ্রিয় কয়েকটা:<br>"
                : "For weddings we have bridal and saree collections. Popular picks:<br>")
-      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openShop('bridal')">${bn ? "সব ব্রাইডাল দেখুন" : "See all bridal"} →</button>`;
+      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openShop('bridal')">${bn ? "সব ব্রাইডাল দেখুন" : "See all bridal"} →</button>`;
   }
   // সাজেশন / সবচেয়ে বেশি বিক্রি
   if (/সাজেস্ট|সাজেশন|recommend|suggestion|suggest|কোনটা ভালো|কোনটা নেব|বেশি বিক্রি|best ?seller|জনপ্রিয় পণ্য/.test(q)
@@ -5184,17 +5416,17 @@ function aiReply(raw){
     const gender = /(মেয়ে|মহিলা|women|ladies|বোন|মায়ের|মা-র|মাকে|আম্মু|স্ত্রী|বউ|আপু|খালা|ফুপি|নানী|দাদী|শাশুড়ি|কন্যা)/.test(q) ? "women"
       : /(ছেলে|পুরুষ|men|ভাই|বাবা|আব্বু|স্বামী|চাচা|মামা|দাদা|নানা)/.test(q) ? "men" : null;
     let pool = gender ? S.products.filter(p => p.gender === gender) : S.products;
-    if (catHit) pool = pool.filter(p => p.cat === catHit.id);
+    if (catHit) pool = pool.filter(p => productInCat(p, catHit.id));
     // বিয়ের কথা না থাকলে স্ত্রী/মায়ের সাধারণ সাজেশনে ব্রাইডাল পোশাক নয়
     if (!catHit && /(স্ত্রী|বউ|মায়ের|আম্মু|দাদী|নানী)/.test(q) && !/বিয়ে|wedding|ব্রাইডাল|bridal/.test(q))
-      pool = pool.filter(p => p.cat !== "bridal");
-    if (!pool.length) pool = catHit ? S.products.filter(p => p.cat === catHit.id) : S.products;
+      pool = pool.filter(p => !productInCat(p, "bridal"));
+    if (!pool.length) pool = catHit ? S.products.filter(p => productInCat(p, catHit.id)) : S.products;
     const list = [...pool].sort((a,b) => b.sold - a.sold).slice(0, 3);
     const whoSug19 = /(স্ত্রী|বউ)/.test(q) ? "স্ত্রীর জন্য" : /(মায়ের|আম্মু)/.test(q) ? "মায়ের জন্য"
       : gender === "women" ? "মেয়েদের জন্য" : gender === "men" ? "ছেলেদের জন্য" : "আমাদের";
     return (bn ? `${catHit ? esc(catHit.bn) + "-এর মধ্যে " : ""}${whoSug19} সবচেয়ে জনপ্রিয় ৩টা পণ্য সাজেস্ট করছি:<br>`
                : "Here are our 3 most popular picks:<br>")
-      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
       + (bn ? "<br>কার জন্য আর বাজেট কত বললে আরো ঠিকমতো সাজেস্ট করতে পারব।" : "<br>Tell me who it is for and your budget for a better pick.");
   }
   if (/আপনারা কে|তোমরা কে|who are you|দোকানের নাম|shop.*name/.test(q)) return bn
@@ -5207,42 +5439,42 @@ function aiReply(raw){
   // সবচেয়ে কম দামি পণ্য (দামি handler-এর আগে — "কম দামি" যেন দামি তালিকায় না যায়)
   if (/(সবচেয়ে কম|সবচেয়ে কম|কম দামি|কম দামের|সর্বনিম্ন দাম|সস্তা|cheapest|least expensive|lowest price|minimum price)/.test(q)
       && !/(ছাড়|discount|কুপন|coupon)/.test(q)){
-    const pool = catHit ? S.products.filter(p => p.cat === catHit.id) : S.products;
+    const pool = catHit ? S.products.filter(p => productInCat(p, catHit.id)) : S.products;
     const list = [...pool].sort((a,b)=>a.price-b.price).slice(0,3);
     return (bn ? `সবচেয়ে কম দামি${catHit ? " " + esc(catHit.bn) : " পণ্য"} হলো <b>${esc(list[0].bn)}</b> — <b>${money(list[0].price)}</b>। কম দামের আরো কয়েকটা:<br>`
                : `The cheapest${catHit ? " " + esc(catHit.en) : " product"} is <b>${esc(list[0].en)}</b> — <b>${money(list[0].price)}</b>. More low-price picks:<br>`)
-      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
       + (bn ? "<br>২টা+ পণ্যে delivery ফ্রি, WELCOME10 coupon-এ আরো ১০% ছাড়।" : "<br>Free delivery on 2+ items, plus 10% off with WELCOME10.");
   }
   // সবচেয়ে দামি পণ্যের নাম
   if (/সবচেয়ে দামি|সবচেয়ে দামি|দামি পণ্য|most expensive|highest price|premium.*সেরা/.test(q)
       && !/(কম|সস্তা|cheap|lowest|least)/.test(q)){
-    const list = [...(catHit ? S.products.filter(p => p.cat === catHit.id) : S.products)].sort((a,b)=>b.price-a.price).slice(0,3);
+    const list = [...(catHit ? S.products.filter(p => productInCat(p, catHit.id)) : S.products)].sort((a,b)=>b.price-a.price).slice(0,3);
     return (bn ? "সবচেয়ে দামি পণ্যগুলো:<br>" : "Our most premium items:<br>") + list.map(p =>
-      `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
+      `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
   }
   // মেয়েদের শীতের পোশাক — সৎ উত্তর (শীতের collection-এ এখন ছেলেদের)
   if (/(মেয়ে|মহিলা|women|ladies)/.test(q) && /(শীত|winter|হুডি|সোয়েটার|জ্যাকেট)/.test(q)){
-    const warm = S.products.filter(p => p.gender === "women" && (p.season === "winter" || p.cat === "hoodie"));
+    const warm = S.products.filter(p => p.gender === "women" && productInCat(p, "winter"));
     if (!warm.length) return (bn
       ? "সত্যি বলতে, মেয়েদের আলাদা শীতের পোশাক (হুডি/সোয়েটার) এখন আমাদের সংগ্রহে নেই — শীতের collection-এর হুডি, সোয়েটার ও জ্যাকেট ছেলেদের। মেয়েদের জন্য শাড়ি, থ্রি পিস, কুর্তি ও গাউন আছে; হালকা শীতে কুর্তির উপর শাল/কার্ডিগান মানাবে।"
       : "Honestly, we do not have women's winter wear (hoodie/sweater) yet — the winter collection is for men. For women we have saree, three piece, kurti and gown.")
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openCollection('women')">${bn ? "মেয়েদের পোশাক দেখুন" : "See women's collection"} →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openCollection('women')">${bn ? "মেয়েদের পোশাক দেখুন" : "See women's collection"} →</button>`;
   }
   if (/(ছেলে|পুরুষ|men)/.test(q) && /(শীত|winter)/.test(q)){
-    const list = S.products.filter(p => p.gender === "men" && p.season === "winter");
+    const list = S.products.filter(p => p.gender === "men" && productInCat(p, "winter"));
     return (bn ? `হ্যাঁ, ছেলেদের শীতের পোশাক আছে — ${list.length}টা:<br>` : `Yes, men's winter wear — ${list.length} items:<br>`)
       + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)}`).join("<br>")
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openCollection('winter')">${t("shop")} →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openCollection('winter')">${t("shop")} →</button>`;
   }
 
   if (/পাইকারি|wholesale/.test(q)) return bn
     ? "পাইকারি দামের জন্য দোকানের টিমের সঙ্গে কথা বলুন: 01XXX-XXXXXX (Demo)। কত পিস নেবেন বললে দাম জানানো হবে।"
     : "For wholesale pricing, contact the shop team: 01XXX-XXXXXX (Demo).";
   if (/সবচেয়ে কম|কম দাম|সস্তা|cheap|lowest|budget|বাজেট/.test(q)){
-    const list = [...(catHit ? S.products.filter(p => p.cat === catHit.id) : S.products)].sort((a,b)=>a.price-b.price).slice(0,3);
+    const list = [...(catHit ? S.products.filter(p => productInCat(p, catHit.id)) : S.products)].sort((a,b)=>a.price-b.price).slice(0,3);
     return (bn ? "কম দামের মধ্যে সেরা ৩টা:<br>" : "Best 3 at low price:<br>") + list.map(p =>
-      `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
+      `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
   }
   if (/ঠিকানা.*(বদল|ভুল|পরিবর্তন)|(বদল|ভুল).*ঠিকানা|address.*change/.test(q)) return bn
     ? "ঠিকানা বদলাতে order নম্বরসহ কল/message করুন: 01XXX-XXXXXX (Demo)। পণ্য পাঠানোর আগেই জানালে নতুন ঠিকানায় পাঠানো হবে।"
@@ -5262,14 +5494,14 @@ function aiReply(raw){
   // বুকের মাপে size (বাংলা সংখ্যাও চলবে)
   const chest = q.match(/(?:বুকের মাপ|বুক|chest|মাপ)\s*([3-5]\d)/) || q.match(/([3-5]\d)\s*(?:ইঞ্চি|inch)/);
   if (chest){ const n = Number(chest[1]);
-    const size = n <= 38 ? "M" : n <= 42 ? "L" : n <= 46 ? "XL" : "XXL";
+    const size = n <= 36 ? "S" : n <= 38 ? "M" : n <= 40 ? "L" : n <= 42 ? "XL" : "XXL";
     return bn ? `শরীরের বুক ${n} ইঞ্চি হলে সাধারণত <b>${size}</b> size মানাবে। মনে রাখবেন, Size Guide-এর table-এ পোশাকের মাপ লেখা থাকে (পোশাক শরীরের চেয়ে একটু ঢিলা), তাই শরীরের মাপ আর table-এর মাপ এক নয়। ঢিলা পছন্দ হলে এক size বড় নিন।`
               : `For a ${n}-inch body chest, <b>${size}</b> usually fits. Note the Size Guide table shows garment measurements (a garment sits looser than the body), so body and table numbers differ. Go one size up for a loose fit.`; }
   // কাপড় (norm-এ "কাপড়" → "কাপর") / GSM — সরাসরি উত্তর
   if (/কাপর|কাপড়|সুতি|কটন|fabric|cotton|material|gsm/.test(q) && !/দাম কত|price|কত টাকা|cost/.test(q)
       && !(/how much/.test(q) && !/gsm/.test(q))){
     const list = match.list.length ? match.list.slice(0,3)
-      : catHit ? S.products.filter(p => p.cat === catHit.id).slice(0,3) : S.products.slice(0,3);
+      : catHit ? S.products.filter(p => productInCat(p, catHit.id)).slice(0,3) : S.products.slice(0,3);
     return (bn ? "কাপড়ের তথ্য:<br>" : "Fabric info:<br>") + list.map(p => {
       const fab = bn ? productSpec(p).fabric : productSpec(p).fabricEn;
       const gsmNote = /gsm/.test(q) && !/GSM/i.test(fab)
@@ -5282,7 +5514,7 @@ function aiReply(raw){
     const o = key && S.orders.find(o => o.id === key || o.phone === key);
     if (o) return (bn ? `আপনার order <b>${o.id}</b> এখন: <b>${STATUS[o.status].bn}</b>। মোট ${money(o.total)}।`
                        : `Your order <b>${o.id}</b> is now: <b>${STATUS[o.status].en}</b>. Total ${money(o.total)}.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);goTrack('${o.id}')">${t("track")} →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);goTrack('${o.id}')">${t("track")} →</button>`;
     if (key) return bn ? "এই নম্বরে কোনো order পাইনি। নম্বরটা আবার দেখে পাঠান, অথবা Track page-এ খুঁজুন।"
                         : "No order found with that number. Please check and resend.";
     return bn ? "আপনার order নম্বর বা মোবাইল নম্বরটা পাঠান, এখনই অবস্থা জানিয়ে দিচ্ছি।"
@@ -5302,32 +5534,32 @@ function aiReply(raw){
       return match.list.slice(0,3).map(p => bn
         ? `<b>${esc(p.bn)}</b> — এখন <b>${p.stock} পিস</b> stock-এ আছে, দাম ${money(p.price)}।`
         : `<b>${esc(p.en)}</b> — <b>${p.stock} pcs</b> in stock, ${money(p.price)}.`).join("<br>")
-        + `<br><button class="mini-btn" onclick="toggleChat(false);openProduct(${match.list[0].id})">${t("details")} →</button>`;
+        + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${match.list[0].id})">${t("details")} →</button>`;
     }
-    const list = (catHit ? S.products.filter(p => p.cat === catHit.id) : S.products).filter(p => p.stock > 0);
+    const list = (catHit ? S.products.filter(p => productInCat(p, catHit.id)) : S.products).filter(p => p.stock > 0);
     const pcs = list.reduce((a,p)=>a+p.stock,0);
     return (bn ? `হ্যাঁ, ${catHit ? esc(catHit.bn) : "পণ্য"}-এর <b>${list.length} ধরনের</b> পণ্য stock-এ আছে, মোট <b>${pcs} পিস</b>। কোনটা চান বলুন, stock আর দাম দুটোই বলে দিচ্ছি।`
                : `Yes, <b>${list.length} designs</b> in stock, <b>${pcs} pcs</b> total.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openShop('${catHit ? catHit.id : "all"}')">${t("shop")} →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openShop('${catHit ? catHit.id : "all"}')">${t("shop")} →</button>`;
   }
   // দাম: নির্দিষ্ট product মিললে তার দাম, একাধিক কাছাকাছি হলে তালিকা, category হলে range
   if (/দাম|price|কত টাকা|কত$|কত থেকে|কততে শুরু|cost|rate|how much/.test(q) && !/delivery|ডেলিভারি|কতদিন|কত দিন/.test(q)){
     if (/কত থেকে|থেকে কত|range|সর্বনিম্ন.*সর্বোচ্চ|কত টাকার মধ্যে|টাকার মধ্যে|দাম কেমন/.test(q) && catHit && match.list.length !== 1){
-      let list = S.products.filter(p => p.cat === catHit.id);
+      let list = S.products.filter(p => productInCat(p, catHit.id));
       const sub = /জামদানি/.test(q) ? "জামদানি" : /কাতান/.test(q) ? "কাতান" : "";
       if (sub){ const f = list.filter(p => aiNorm(p.bn + " " + p.kw).includes(sub)); if (f.length) list = f; }
       const prices = list.map(p => p.price);
       return (bn ? `${sub || esc(catHit.bn)}-এর দাম <b>${money(Math.min(...prices))} থেকে ${money(Math.max(...prices))}</b> পর্যন্ত (${list.length}টা পণ্য)।`
                  : `${esc(catHit.en)} prices range <b>${money(Math.min(...prices))} – ${money(Math.max(...prices))}</b>.`)
-        + `<br><button class="mini-btn" onclick="toggleChat(false);openShop('${catHit.id}')">${t("shop")} →</button>`;
+        + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openShop('${catHit.id}')">${t("shop")} →</button>`;
     }
     if (match.list.length === 1){
       const hit = match.list[0];
       return (bn
         ? `<b>${esc(hit.bn)}</b>-এর দাম এখন <b>${money(hit.price)}</b>${hit.old ? ` (আগের দাম ${money(hit.old)})` : ""}। Delivery: ঢাকায় ${money(S.settings.deliveryIn)}, বাইরে ${money(S.settings.deliveryOut)} (২টা+ পণ্যে ফ্রি)।`
         : `<b>${esc(hit.en)}</b> is <b>${money(hit.price)}</b>${hit.old ? ` (was ${money(hit.old)})` : ""}. Delivery: Dhaka ${money(S.settings.deliveryIn)}, outside ${money(S.settings.deliveryOut)} (free on 2+).`)
-        + `<br><button class="mini-btn" onclick="toggleChat(false);openProduct(${hit.id})">${t("details")} →</button>
-           <button class="mini-btn" onclick="toggleChat(false);orderNow(${hit.id})">${t("orderNow")}</button>`;
+        + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${hit.id})">${t("details")} →</button>
+           <button class="mini-btn tap44" onclick="toggleChat(false);orderNow(${hit.id})">${t("orderNow")}</button>`;
     }
     // শুধু category নামে দাম জিজ্ঞেস (থ্রি পিসের দাম কত) — তালিকা নয়, range
     // (থ্রি পিসের একটা পণ্য silk category-তে থাকলেও শুধু category নাম হলে range)
@@ -5335,26 +5567,26 @@ function aiReply(raw){
       ...aiNorm(catHit ? catHit.bn + " " + catHit.en : "").split(" "),
       "দাম","কত","price","টাকা","এর","পোশাক","কালেকশন","collection","গুলো","গুলা"]);
     const catOnly = !!catHit && aiTokens(q).every(w => catOnlyWords.has(w));
-    if (match.list.length > 1 && catHit && (match.list.every(p => p.cat === catHit.id) || catOnly)
+    if (match.list.length > 1 && catHit && (match.list.every(p => productInCat(p, catHit.id)) || catOnly)
         && !/(লাল|কালো|সাদা|সবুজ|নীল|মেরুন|গোলাপি|হলুদ|ক্রিম|নেভি|ধূসর|চারকোল|বেইজ|টিল|সোনালি|বেগুনি|আইভরি|সেজ|কমলা|খয়েরি|ফিরোজা|রুপালি|ম্যাজেন্টা)/.test(q)){
-      const list = S.products.filter(p => p.cat === catHit.id);
+      const list = S.products.filter(p => productInCat(p, catHit.id));
       const prices = list.map(p => p.price);
       return (bn ? `${esc(catHit.bn)}-এর দাম <b>${money(Math.min(...prices))} থেকে ${money(Math.max(...prices))}</b> পর্যন্ত (${list.length}টা পণ্য)। নির্দিষ্ট কোনোটার নাম/রং বললে তার দাম বলে দিচ্ছি।`
                  : `${esc(catHit.en)} prices range <b>${money(Math.min(...prices))} – ${money(Math.max(...prices))}</b>.`)
-        + `<br><button class="mini-btn" onclick="toggleChat(false);openShop('${catHit.id}')">${t("shop")} →</button>`;
+        + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openShop('${catHit.id}')">${t("shop")} →</button>`;
     }
     if (match.list.length > 1){
       const list = match.list.slice(0, 4);
       return (bn ? "আপনার বলা পণ্যের কাছাকাছি এগুলো আছে:<br>" : "Closest matches:<br>") + list.map(p =>
-        `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+        `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
         + (bn ? "<br>কোনটা চান বলুন।" : "<br>Tell me which one you want.");
     }
-    const list = catHit ? S.products.filter(p => p.cat === catHit.id) : S.products;
+    const list = catHit ? S.products.filter(p => productInCat(p, catHit.id)) : S.products;
     const prices = list.map(p => p.price);
     return (bn
       ? `${catHit ? esc(catHit.bn) : "আমাদের পণ্য"} এখন ${list.length}টা আছে, দাম <b>${money(Math.min(...prices))} – ${money(Math.max(...prices))}</b>। কোনটা দেখতে চান? নাম বা রং বলুন।`
       : `We have ${list.length} ${catHit ? esc(catHit.en) : "products"}, priced <b>${money(Math.min(...prices))} – ${money(Math.max(...prices))}</b>.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openShop('${catHit ? catHit.id : "all"}')">${t("shop")} →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openShop('${catHit ? catHit.id : "all"}')">${t("shop")} →</button>`;
   }
   if (/বিকাশ.*নম্বর|bkash.*number|নগদ.*নম্বর/.test(q)) return bn
     ? "বিকাশ/নগদ নম্বর Demo-তে দেওয়া নেই — আসল নম্বর দোকান থেকে order confirm-এর সময় জানানো হবে। ভুল নম্বরে টাকা পাঠাবেন না।"
@@ -5375,7 +5607,7 @@ function aiReply(raw){
     ? "Order পাঠানোর আগে বাতিল করতে কল/message করুন: 01XXX-XXXXXX (Demo)। পাঠানো হয়ে গেলে delivery-র সময় জানাবেন।"
     : "To cancel before dispatch, call/message 01XXX-XXXXXX (Demo).";
   if (/size|সাইজ|মাপ|fit|ফিট/.test(q)){
-    const list = match.list.length ? match.list : catHit ? S.products.filter(p => p.cat === catHit.id) : S.products;
+    const list = match.list.length ? match.list : catHit ? S.products.filter(p => productInCat(p, catHit.id)) : S.products;
     const sizes = [...new Set(list.flatMap(p => p.sizes || []))];
     return bn ? `${catHit ? esc(catHit.bn) : "পোশাক"}-এর size আছে: <b>${sizes.join(", ")}</b>। বুকের মাপ জানালে কোন size মানাবে বলে দিতে পারি। Product page-এ Size Guide-ও আছে।`
               : `Available sizes: <b>${sizes.join(", ")}</b>. Share your chest measurement and I can suggest a size.`;
@@ -5385,13 +5617,13 @@ function aiReply(raw){
       return match.list.slice(0,3).map(p => bn
         ? `<b>${esc(p.bn)}</b> — এখন <b>${p.stock} পিস</b> stock-এ আছে, দাম ${money(p.price)}।`
         : `<b>${esc(p.en)}</b> — <b>${p.stock} pcs</b> in stock, ${money(p.price)}.`).join("<br>")
-        + `<br><button class="mini-btn" onclick="toggleChat(false);openProduct(${match.list[0].id})">${t("details")} →</button>`;
+        + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${match.list[0].id})">${t("details")} →</button>`;
     }
-    const list = (catHit ? S.products.filter(p => p.cat === catHit.id) : S.products).filter(p => p.stock > 0);
+    const list = (catHit ? S.products.filter(p => productInCat(p, catHit.id)) : S.products).filter(p => p.stock > 0);
     const pcs = list.reduce((a,p)=>a+p.stock,0);
     return (bn ? `হ্যাঁ, ${catHit ? esc(catHit.bn) : "পণ্য"}-এর <b>${list.length} ধরনের</b> পণ্য stock-এ আছে, মোট <b>${pcs} পিস</b>। কোনটা চান বলুন, দামসহ দেখিয়ে দিচ্ছি।`
                : `Yes, <b>${list.length} designs</b> in stock, <b>${pcs} pcs</b> total.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openShop('${catHit ? catHit.id : "all"}')">${t("shop")} →</button>`;
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openShop('${catHit ? catHit.id : "all"}')">${t("shop")} →</button>`;
   }
   if (/(সকালে|বিকালে|বিকেলে|রাতে)/.test(q) && /(delivery|ডেলিভারি|পাব|দেওয়া|পৌঁছ)/.test(q)) return bn
     ? "হ্যাঁ, checkout-এ delivery-র সময় বেছে নেওয়া যায় — সকাল, বিকাল বা যেকোনো সময়। Order confirm-এর ফোনেও সময়টা বলে দিলে সেই অনুযায়ী পাঠানো হবে। ঢাকায় ১–২ দিন, বাইরে ২–৪ দিন লাগে।"
@@ -5402,36 +5634,36 @@ function aiReply(raw){
   if (/অফার|offer|ছাড়(?!া)|coupon|কুপন|discount/.test(q)) return (bn
     ? "এখনকার অফার: WELCOME10 coupon-এ ১০% ছাড়, EID15-এ ১৫% ছাড়, আর ২টা+ পণ্য কিনলে delivery সম্পূর্ণ ফ্রি!"
     : "Offers: WELCOME10 for 10% off, EID15 for 15% off, free delivery on 2+ items!")
-    + `<br><button class="mini-btn" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "অফার নিন" : "Claim offer"} →</button>`;
+    + `<br><button class="mini-btn tap44" onclick="toggleChat(false);applyOfferCoupon()">${bn ? "অফার নিন" : "Claim offer"} →</button>`;
   if (/ঠিকানা|address|দোকান কোথায়|shop.*where/.test(q)) return bn
     ? "আমাদের দোকান ঢাকায় (Demo ঠিকানা)। সারা দেশে home delivery হয়, তাই যেকোনো জেলা থেকে order করতে পারবেন।"
     : "Our shop is in Dhaka (Demo address). We deliver nationwide.";
   // শীতের পোশাক কী কী (হুডিসহ সব winter season)
   if (/(শীতের পোশাক|শীতের জামা|winter collection|winter wear)/.test(q) && /(কী|কি|আছে|দেখান|তালিকা)/.test(q)){
-    const list = S.products.filter(p => p.season === "winter");
+    const list = S.products.filter(p => productInCat(p, "winter"));
     return (bn ? `শীতের পোশাক আছে ${list.length}টা (হুডি, সোয়েটার, জ্যাকেট — ছেলেদের):<br>` : `Winter wear (${list.length} items):<br>`)
-      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openCollection('winter')">${t("shop")} →</button>`;
+      + list.map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>")
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openCollection('winter')">${t("shop")} →</button>`;
   }
   // রঙের প্রশ্নে নির্দিষ্ট পণ্য (লাল শাড়ি আছে / কালো গেঞ্জি চাই)
   const AI_COLORS = ["লাল","কালো","সাদা","সবুজ","নীল","মেরুন","গোলাপি","হলুদ","ক্রিম","নেভি","ধূসর","চারকোল","বেইজ","টিল","সোনালি","বেগুনি","আইভরি","সেজ","আকাশি","শ্যাম্পেন","অলিভ","কমলা","খয়েরি","ফিরোজা","রুপালি","ম্যাজেন্টা"];
   const colorHit = AI_COLORS.find(c => q.includes(c));
   if (colorHit && catHit && /(আছে|চাই|দেখান|দেখাও|পাব|নেব|কিনব|কোনটা|কোন|কী|কি|show|see|want|list|available|have)/.test(q) && !/দাম|price/.test(q)){
-    const list = S.products.filter(p => p.cat === catHit.id
+    const list = S.products.filter(p => productInCat(p, catHit.id)
       && (aiNorm(p.bn).includes(colorHit) || (p.colors || []).some(c => aiNorm(c).includes(colorHit))));
     if (list.length) return (bn ? `হ্যাঁ, ${colorHit} রঙের ${esc(catHit.bn)} আছে:<br>` : `Yes, ${esc(catHit.en)} in that colour:<br>`)
-      + list.slice(0,4).map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} (রং: ${esc(p.colors.join(", "))}) <button class="mini-btn" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
+      + list.slice(0,4).map(p => `• <b>${esc(pName(p))}</b> — ${money(p.price)} (রং: ${esc(p.colors.join(", "))}) <button class="mini-btn tap44" onclick="toggleChat(false);openProduct(${p.id})">${t("details")}</button>`).join("<br>");
     return bn ? `দুঃখিত, ${colorHit} রঙের ${esc(catHit.bn)} এখন নেই। অন্য রং দেখতে চাইলে বলুন।`
               : `Sorry, that colour is not available in ${esc(catHit.en)} right now.`;
   }
   if (catHit && !/রং|color|colour/.test(q)){
-    let list = S.products.filter(p => p.cat === catHit.id);
+    let list = S.products.filter(p => productInCat(p, catHit.id));
     const sub = /জামদানি/.test(q) ? "জামদানি" : /কাতান/.test(q) ? "কাতান" : "";
     if (sub){ const f = list.filter(p => aiNorm(p.bn + " " + p.kw).includes(sub)); if (f.length) list = f; }
     const prices = list.map(p => p.price);
     return (bn ? `হ্যাঁ, ${sub || esc(catHit.bn)} আছে — ${list.length}টা, দাম ${money(Math.min(...prices))} – ${money(Math.max(...prices))}।`
                : `Yes, we have ${esc(catHit.en)} — ${list.length} items, ${money(Math.min(...prices))} – ${money(Math.max(...prices))}.`)
-      + `<br><button class="mini-btn" onclick="toggleChat(false);openShop('${catHit.id}')">${t("shop")} →</button>`; }
+      + `<br><button class="mini-btn tap44" onclick="toggleChat(false);openShop('${catHit.id}')">${t("shop")} →</button>`; }
   if (/delivery|ডেলিভারি|পৌঁছ|কত দিন|kotodin|koto din|charge|চার্জ/.test(q)) return bn
     ? `Delivery: ঢাকার ভিতরে ১–২ দিন, চার্জ ${money(S.settings.deliveryIn)}। ঢাকার বাইরে ২–৪ দিন, চার্জ ${money(S.settings.deliveryOut)}। ২টা বা তার বেশি পণ্য একসঙ্গে নিলে delivery সম্পূর্ণ ফ্রি! অর্ডারের পর ফোনে confirm করে পাঠানো হয়।`
     : `Delivery: Dhaka 1–2 days (${money(S.settings.deliveryIn)}), outside 2–4 days (${money(S.settings.deliveryOut)}). Free on 2+ items!`;
@@ -5447,7 +5679,7 @@ function aiReply(raw){
   if (/রং|color|colour|অন্য/.test(q)){
     if (match.list.length) return (bn ? "রং পাবেন:<br>" : "Colours:<br>") + match.list.slice(0,3).map(p =>
       `• <b>${esc(pName(p))}</b> — ${esc(p.colors.map(colorName).join(", "))}`).join("<br>");
-    if (catHit){ const list = S.products.filter(p => p.cat === catHit.id);
+    if (catHit){ const list = S.products.filter(p => productInCat(p, catHit.id));
       return (bn ? `${esc(catHit.bn)}-এর রং পাবেন:<br>` : `${esc(catHit.en)} colours:<br>`) + list.slice(0,4).map(p =>
         `• <b>${esc(pName(p))}</b> — ${esc(p.colors.map(colorName).join(", "))}`).join("<br>"); }
     return bn ? "প্রতিটা পণ্যের page-এ রং বাছাই করা যায়। কোন পণ্যটা দেখছেন বলুন, অন্য রং থাকলে সাজিয়ে দিচ্ছি।"
@@ -5492,7 +5724,7 @@ function ensureSkipLink(){
     a = document.createElement("a");
     a.id = "skipLink"; a.href = "#app";
     a.style.cssText = "position:absolute;left:-9999px;top:0;z-index:200;background:#fff;color:#034746;" +
-      "padding:12px 18px;border-radius:0 0 12px 0;font-weight:700";
+      "padding:12px 16px;border-radius:0 0 12px 0;font-weight:700";
     a.addEventListener("focus", () => { a.style.left = "0"; });
     a.addEventListener("blur", () => { a.style.left = "-9999px"; });
     a.addEventListener("click", e => {
