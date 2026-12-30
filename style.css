@@ -2083,3 +2083,415 @@ p,.review p{color:#465A56}
    ============================================================ */
 .quick-row{-webkit-mask-image:linear-gradient(90deg,#17302E calc(100% - 30px),transparent);
   mask-image:linear-gradient(90deg,#17302E calc(100% - 30px),transparent)}
+
+/* ============================================================
+   ROUND 6 VISUAL FIX — audit-round6-visual.md 40 ত্রুটি (P0 6/P1 18/P2 16)
+   শুধু CSS layer; app.js/data.js ছোঁয়া হয়নি। Palette অপরিবর্তিত:
+   #F8FBF8 ground / #EDF5EF mint / #034746 teal / #C9A86A gold।
+   Feature/design একটাও কম নয় — শুধু মাপ, contrast, সাজানো।
+   ============================================================ */
+
+/* --- 25/26/27: font / radius / shadow scale এক নিয়মে (token) --- */
+:root{
+  --fs-1:12px; --fs-2:13.5px; --fs-3:15px; --fs-4:17px; --fs-5:20px;
+  --r-sm:10px; --r-md:14px; --r-lg:18px; --r-pill:999px;
+  --sh-card:0 2px 10px rgba(3,71,70,.06);
+  --sh-hover:0 10px 26px rgba(3,71,70,.13);
+  --sh-modal:0 18px 48px rgba(3,71,70,.20);
+  --gold-text:#9A7B2D; /* 9: star/ছোট সোনালি লেখার contrast-safe gold */
+  --radius:var(--r-md); --shadow:var(--sh-card); --shadow-lg:var(--sh-hover);
+}
+.card,.cat-card,.trust-card,.offer-card,.review-card,.bundle-card,
+.journal-card,.stat-card,.panel,.toolbar,.empty{border-radius:var(--r-md);box-shadow:var(--sh-card)}
+.card:hover,.cat-card:hover,.journal-card:hover,.bundle-card:hover{box-shadow:var(--sh-hover)}
+.modal,.drawer,.chat-box,.predict,.mega-menu{box-shadow:var(--sh-modal);border-radius:var(--r-lg)}
+.btn,.chip,.cat-pill,.pill,.demo-badge,.badge{border-radius:var(--r-pill)}
+.field input,.field select,.field textarea,.search input,.toolbar select,
+.mini-input,.qty,.thumbs button{border-radius:var(--r-sm)}
+.hero-box,.gender-card,.season-card,.lookbook,.flash{border-radius:var(--r-lg)}
+body{font-size:var(--fs-3)}
+.card-name,.trust-card h3,.footer h3{font-size:var(--fs-3)}
+.card-cat,.stock-note,.pos-code{font-size:var(--fs-1)}
+.toolbar label,.result-note,.crumbs,.pd-meta{font-size:var(--fs-2)}
+.sec-head h2{font-size:clamp(var(--fs-5),3.4vw,26px)}
+.panel h2,.dash-h2{font-size:var(--fs-5)}
+
+/* --- 1: Chat FAB Order button ঢাকবে না — উপরে তোলা, ছোট, হালকা --- */
+.chat-fab{width:48px;height:48px;right:16px;bottom:26px;
+  background:rgba(255,255,255,.96);color:#034746;border:1px solid #DCE8E0;
+  box-shadow:0 8px 22px rgba(3,71,70,.18)}
+.chat-fab svg{width:23px;height:23px}
+@media(max-width:760px){
+  /* bottom nav (~58px) + ফাঁক — card-এর Order button-এর সারি থেকে উপরে */
+  .chat-fab{width:46px;height:46px;right:12px;bottom:calc(58px + env(safe-area-inset-bottom,0px) + 30px)}
+  /* product: sticky-buy bar-এরও উপরে */
+  body[data-view="product"] .chat-fab{bottom:calc(58px + env(safe-area-inset-bottom,0px) + 96px);right:12px}
+  .to-top{bottom:calc(58px + env(safe-area-inset-bottom,0px) + 30px);left:12px}
+  body[data-view="product"] .to-top{bottom:calc(58px + env(safe-area-inset-bottom,0px) + 96px)}
+  /* শেষ card যেন FAB-এর নিচে আটকে না থাকে */
+  .app{padding-bottom:26px}
+}
+
+/* --- 2: Admin chart মোবাইলে কাটবে না --- */
+.bars{gap:7px;max-width:100%}
+.bar-col{flex:1 1 0;min-width:0}
+.bar-col i{width:100%;max-width:42px}
+.bar-col small{font-size:11px;white-space:nowrap;letter-spacing:-.2px}
+.panel{overflow:hidden}
+@media(max-width:700px){
+  .panel{padding:15px 13px}
+  .bars{gap:4px;height:168px}
+  .bar-col small{font-size:10px}
+  .bar-col span{font-size:12px}
+}
+@media(max-width:360px){.bar-col small{font-size:9.5px}}
+
+/* --- 3: Dashboard table — fade edge + scroll hint + ছোট মাপ --- */
+.table-scroll{overflow-x:auto;max-width:100%;-webkit-overflow-scrolling:touch;
+  scrollbar-width:thin;scrollbar-color:#B9CFC2 transparent;
+  -webkit-mask-image:linear-gradient(90deg,#17302E calc(100% - 26px),transparent);
+  mask-image:linear-gradient(90deg,#17302E calc(100% - 26px),transparent)}
+.table-scroll::-webkit-scrollbar{height:5px}
+.table-scroll::-webkit-scrollbar-thumb{background:#B9CFC2;border-radius:4px}
+.admin-layout>*{min-width:0}
+@media(max-width:760px){
+  .table-scroll::before{content:"টেবিলটা পাশে scroll করুন →";display:block;
+    font-size:11.5px;font-weight:700;color:#5B6E68;text-align:right;padding:0 4px 6px}
+  .table-scroll table{font-size:13px}
+  .table-scroll th,.table-scroll td{padding:8px 6px;white-space:nowrap}
+  .table-scroll td img{width:38px;height:45px}
+  .table-scroll .mini-input{width:72px;min-height:38px}
+  .table-scroll select{max-width:122px;min-height:38px}
+  .invoice-btn{min-height:38px}
+}
+
+/* --- 4: Role switcher মোবাইলে 2×2 grid, logo আলাদা লাইনে --- */
+@media(max-width:760px){
+  .role-switcher{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);
+    gap:8px;padding:12px;align-items:center}
+  .role-switcher .role-logo{grid-column:1/-1;width:38px;height:38px;justify-self:start}
+  .role-switcher button{min-height:44px;padding:9px 8px;font-size:13.5px;
+    white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .role-switcher .demo-badge{grid-column:1/-1;justify-self:start;margin-left:0}
+  .role-switcher small{display:none}
+}
+
+/* --- 5: Admin tab row — fade edge, বড় tap, scroll বোঝা যাবে --- */
+@media(max-width:820px){
+  .admin-side{display:flex;overflow-x:auto;gap:6px;padding:10px 30px 10px 10px;
+    scroll-snap-type:x proximity;-webkit-overflow-scrolling:touch;scrollbar-width:none;
+    -webkit-mask-image:linear-gradient(90deg,#17302E calc(100% - 34px),transparent);
+    mask-image:linear-gradient(90deg,#17302E calc(100% - 34px),transparent)}
+  .admin-side::-webkit-scrollbar{display:none}
+  .admin-side button{flex:0 0 auto;width:auto;min-height:44px;padding:10px 15px;
+    scroll-snap-align:start;white-space:nowrap;border:1px solid #DCE8E0}
+  .admin-side button.active{border-color:#034746;box-shadow:0 4px 12px rgba(3,71,70,.20)}
+}
+
+/* --- 6: Gender/season card লেখার contrast — গাঢ় shade + shadow --- */
+.gender-card::after,.season-card::after{
+  background:linear-gradient(180deg,transparent 16%,rgba(6,46,45,.52) 54%,rgba(6,46,45,.95) 100%)}
+.gender-card h3,.season-card h3{text-shadow:0 2px 12px rgba(6,46,45,.65)}
+.gender-card small,.season-card small{color:#FFFFFF;letter-spacing:.2px;
+  text-shadow:0 1px 8px rgba(6,46,45,.85)}
+.gender-card .btn,.season-card .btn{min-height:40px}
+@media(max-width:700px){
+  .gender-card div,.season-card div{padding:13px 12px}
+  .gender-card small,.season-card small{font-size:11.5px}
+  .gender-card .btn,.season-card .btn{min-height:38px;padding:8px 14px;font-size:13px}
+}
+
+/* --- 7: Trust icon বড়, mint circle, মোটা stroke --- */
+.trust-card{grid-template-columns:46px 1fr;column-gap:12px;padding:14px}
+.trust-card .ic{width:46px;height:46px;border-radius:50%;background:#EDF5EF;
+  border:1px solid #DCE8E0}
+.trust-card .svg-ic svg{width:26px;height:26px;stroke-width:1.8}
+.trust-card p{font-size:13px}
+@media(max-width:700px){
+  .trust-card{grid-template-columns:42px 1fr;column-gap:10px;padding:11px}
+  .trust-card .ic{width:42px;height:42px}
+  .trust-card .svg-ic svg{width:24px;height:24px}
+  .trust-card h3{font-size:13.5px}
+  .trust-card p{font-size:12px;line-height:1.45}
+}
+@media(max-width:380px){
+  .trust-card{grid-template-columns:38px 1fr;padding:10px 9px}
+  .trust-card .ic{width:38px;height:38px}
+  .trust-card .svg-ic svg{width:22px;height:22px}
+}
+
+/* --- 8+35: Social icon — tap 40, glyph 17, হালকা brand tint সবসময়;
+       topbar ও footer একই component --- */
+.topbar .soc,.footer-social .soc{width:40px;height:40px;flex:0 0 40px;position:relative}
+.topbar .soc::before,.footer-social .soc::before{inset:3px;border-radius:50%;
+  border:1px solid transparent;box-shadow:none;transition:background .22s,color .22s}
+.topbar .soc svg,.footer-social .soc svg{width:17px;height:17px;position:relative;z-index:1}
+.topbar .soc-fb{color:#0866FF}.topbar .soc-fb::before{background:rgba(8,102,255,.13)}
+.topbar .soc-ig{color:#C13584}.topbar .soc-ig::before{background:rgba(238,42,123,.12)}
+.topbar .soc-wa{color:#128C4B}.topbar .soc-wa::before{background:rgba(37,211,102,.16)}
+.topbar .soc-ms{color:#7B2FF7}.topbar .soc-ms::before{background:rgba(160,51,255,.12)}
+.topbar .soc-yt{color:#D90000}.topbar .soc-yt::before{background:rgba(255,0,0,.11)}
+.footer-social .soc{color:#FFFFFF}
+.footer-social .soc::before{background:rgba(237,245,239,.14);border-color:rgba(237,245,239,.35)}
+.footer-social .soc-fb::before{background:rgba(8,102,255,.55)}
+.footer-social .soc-ig::before{background:linear-gradient(45deg,rgba(249,206,52,.65),rgba(238,42,123,.65) 55%,rgba(98,40,215,.65))}
+.footer-social .soc-wa::before{background:rgba(37,211,102,.55)}
+.footer-social .soc-ms::before{background:linear-gradient(45deg,rgba(0,153,255,.6),rgba(160,51,255,.6) 60%,rgba(255,82,128,.6))}
+.footer-social .soc-yt::before{background:rgba(255,0,0,.6)}
+.topbar .soc:hover,.footer-social .soc:hover{color:#FFFFFF}
+.topbar .soc:hover::before,.footer-social .soc:hover::before{background:var(--soc-bg);border-color:transparent}
+@media(max-width:700px){
+  .topbar .soc{width:40px;height:40px;flex-basis:40px}
+  .topbar .soc svg{width:17px;height:17px}
+  .topbar-right{gap:1px}
+}
+@media(max-width:420px){
+  /* জায়গা বাঁচাতে COD লেখা বাদ, slogan+phone+icon থাকবে (32/33) */
+  .topbar-cod,.topbar-sep{display:none}
+}
+@media(max-width:360px){
+  .topbar .soc{width:38px;height:38px;flex-basis:38px}
+  .topbar .soc::after{inset:-3px} /* tap তবু 44 */
+}
+
+/* --- 9: Gold star contrast --- */
+.stars,.card-meta .stars,.star-pick button.on{color:var(--gold-text);font-weight:700}
+.stars span{color:#034746}
+
+/* --- 10: DEMO badge পড়া যাবে --- */
+.demo-badge{font-size:10.5px;letter-spacing:.3px;padding:3px 8px;font-weight:800;
+  background:#F1E5CB;color:#7A5E10;border:1px solid #C9A86A;white-space:nowrap}
+@media(max-width:700px){.demo-badge{display:inline-block;font-size:10px;padding:2.5px 7px}}
+@media(max-width:360px){.brand-name{font-size:14.5px}}
+
+/* --- 11: Card button tap 44, font 13.5 --- */
+.card-actions .btn{min-height:44px;font-size:13.5px;padding:9px 5px}
+@media(max-width:700px){.card-actions .btn{min-height:44px;font-size:13.5px;padding:9px 3px}}
+@media(max-width:360px){.card-actions .btn{font-size:13px}}
+
+/* --- 12: Category pill / chip — দেখতে 38, tap 44 --- */
+.cat-pill{min-height:38px;display:inline-flex;align-items:center;position:relative}
+.cat-pill::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}
+.chip{min-height:38px;position:relative;display:inline-flex;align-items:center}
+.chip::after{content:"";position:absolute;left:0;right:0;top:50%;height:44px;transform:translateY(-50%)}
+.chips{gap:9px 8px}
+
+/* --- 13: Wishlist heart 40×40, tap 44, শক্ত shadow --- */
+.wish-btn{width:40px;height:40px;bottom:9px;right:9px;background:rgba(255,255,255,.97);
+  box-shadow:0 4px 14px rgba(3,71,70,.22);display:grid;place-items:center}
+.wish-btn::after{content:"";position:absolute;inset:-2px;border-radius:50%}
+.wish-btn svg{width:20px;height:20px}
+
+/* --- 14: Shop filter গোছানো — label, রং label, slider নিজের লাইনে --- */
+.toolbar{gap:12px 14px}
+.toolbar label{white-space:nowrap}
+.toolbar select{min-height:42px}
+.toolbar input[type=range]{height:34px;min-width:150px;flex:1 1 160px}
+.colour-filter::before{content:"রং:";font-size:13px;font-weight:700;color:#5B6E68;margin-right:2px}
+.colour-dot{width:28px;height:28px;position:relative;flex:0 0 auto}
+.colour-dot::after{content:"";position:absolute;inset:-8px;border-radius:50%} /* tap 44 */
+.colour-dot.active{box-shadow:0 0 0 2px #FFFFFF,0 0 0 4.5px #034746}
+.filter-group{gap:8px}
+@media(max-width:700px){
+  .toolbar{display:flex;flex-direction:column;align-items:stretch;gap:11px;padding:13px}
+  .toolbar select{width:100%;min-height:44px}
+  .toolbar input[type=range]{width:100%;flex:none;height:38px}
+  .toolbar .filter-group{width:100%}
+  .toolbar .colour-filter{gap:10px}
+}
+
+/* --- 15: Badge জমা নয় — discount বামে, NEW/BEST ডানে এক লাইনে --- */
+.badge{top:9px;left:9px;font-size:11.5px;padding:3.5px 8px}
+.badge.new,.badge.best{left:auto;right:9px;top:9px}
+
+/* --- 16: Thumbnail বিভ্রান্তি কমাতে note (আসল ছবি app.js/data.js লাগবে) --- */
+.thumbs{flex-wrap:wrap;align-items:center}
+.thumbs::after{content:"ছবির রং বাছাই করা রঙের সঙ্গে মিলিয়ে দেখুন";
+  flex:1 1 100%;font-size:11.5px;color:#5B6E68}
+.thumbs button{position:relative}
+.thumbs button::after{content:"";position:absolute;inset:-4px} /* tap বাড়ানো */
+.thumbs button.active{border-color:#034746;box-shadow:0 0 0 2px #EDF5EF,0 0 0 3.5px #C9A86A}
+
+/* --- 17: Sticky bar-এ দাম একবার, ছোট; button বড় --- */
+@media(max-width:760px){
+  .sticky-buy{gap:8px;padding:9px 12px calc(9px + env(safe-area-inset-bottom,0px))}
+  .sticky-buy>div{min-width:0;flex:0 1 auto}
+  .sticky-buy .old-price,.sticky-buy small{display:none} /* উপরে page-এ আছেই */
+  .sticky-buy b{font-size:17px;white-space:nowrap}
+  .sticky-buy .btn{flex:1;min-height:46px;font-size:13.5px;padding:10px 6px;white-space:nowrap}
+}
+
+/* --- 18: Cashier/POS search placeholder বেশি দেখা যাবে --- */
+.pos-search input{font-size:13.5px;min-height:46px;text-overflow:ellipsis}
+.pos-search input::placeholder{color:#7A8A84;font-size:13px}
+
+/* --- 19: Stat card সমান — label এক লাইন, সংখ্যা এক মাপ --- */
+.stat-grid{align-items:stretch}
+.stat-card{align-self:stretch;display:flex;flex-direction:column;justify-content:flex-start}
+.stat-card small{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+  font-size:12.5px;line-height:1.35;min-height:1.35em}
+.stat-card b{font-size:24px;line-height:1.2;margin-top:3px}
+.stat-card span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:700px){.stat-card b{font-size:22px}}
+
+/* --- 20: Hero লেখা contrast — বামে গাঢ় panel + shadow --- */
+.slide-shade{background:
+  linear-gradient(90deg,rgba(6,46,45,.86) 0%,rgba(6,46,45,.58) 52%,rgba(6,46,45,.10) 100%),
+  linear-gradient(0deg,rgba(6,46,45,.55),transparent 48%)}
+.slide-text h1{text-shadow:0 2px 16px rgba(6,46,45,.55)}
+.slide-text p{color:#FFFFFF;text-shadow:0 1px 10px rgba(6,46,45,.65)}
+.slide-text .kicker{letter-spacing:.4px;background:rgba(6,46,45,.45);
+  padding:4px 11px;border-radius:var(--r-pill);width:fit-content}
+@media(max-width:700px){
+  .slide-shade{background:
+    linear-gradient(90deg,rgba(6,46,45,.82) 0%,rgba(6,46,45,.55) 62%,rgba(6,46,45,.22) 100%),
+    linear-gradient(0deg,rgba(6,46,45,.68),transparent 55%)}
+  .slide-text{max-width:96%}
+}
+
+/* --- 21: Marquee — ব্যবধান বেশি, গতি ধীর, repeat কম চোখে পড়বে --- */
+.marquee-track span{gap:46px;padding-right:46px;font-size:13.5px;letter-spacing:.2px;
+  animation-duration:64s}
+
+/* --- 22: Bottom nav — icon 22 মোটা, label 12, active pill --- */
+@media(max-width:760px){
+  .bottombar{padding-bottom:env(safe-area-inset-bottom,0px)}
+  .bottombar button{font-size:12px;min-height:58px;padding:7px 2px 6px;gap:2px}
+  .bottombar button .bi{width:46px;height:27px;border-radius:var(--r-pill);
+    display:grid;place-items:center;margin:0 auto}
+  .bottombar button .bi svg{width:22px;height:22px;stroke-width:1.8}
+  .bottombar button.active{color:#034746}
+  .bottombar button.active .bi{background:#EDF5EF}
+  .bottombar button.active .bi svg{stroke-width:2.2}
+}
+
+/* --- 23: Search button মোবাইলে 48px চওড়া --- */
+.search button{min-width:48px;display:inline-flex;align-items:center;justify-content:center;gap:6px}
+.search button svg{width:19px;height:19px}
+@media(max-width:700px){
+  .search.mobile button{min-width:48px;padding:0 12px}
+  .search.mobile input{min-height:44px;font-size:14px}
+}
+
+/* --- 28: Card category স্পষ্ট (code সরানো app.js লাগবে) --- */
+.card-cat{font-size:12.5px;color:#465A56;font-weight:600;letter-spacing:.1px}
+.pd-info .card-cat{font-size:13px}
+
+/* --- 29: Color dot card-এ 13px + ring --- */
+.swatches{gap:5px}
+.swatches .swatch{width:13px;height:13px;border-radius:50%;
+  border:1.5px solid #FFFFFF;box-shadow:0 0 0 1px #C4D6CB}
+
+/* --- 30: পুরনো দাম গাঢ় --- */
+.old-price{color:#5B6E68;font-size:13.5px;text-decoration-thickness:1.5px;font-weight:600}
+
+/* --- 31: Kicker বাংলায় letter-spacing কম --- */
+.kicker,.kicker.dark{letter-spacing:.3px}
+.gender-card small,.season-card small{letter-spacing:.2px}
+.loader-slogan{letter-spacing:.4px;text-transform:none}
+
+/* --- 32+33: Topbar slogan 12.5, phone 13 bold --- */
+.topbar-slogan{font-size:12.5px;letter-spacing:.1px}
+.topbar-phone{font-size:13px;font-weight:800;color:#034746;white-space:nowrap}
+.topbar-phone svg{width:16px;height:16px}
+@media(max-width:380px){.topbar-slogan{font-size:12.5px;max-width:none}}
+
+/* --- 34: Section heading line সব জায়গায় একই নয় --- */
+.sec:nth-of-type(even) .sec-head h2::after{width:22px;opacity:.55}
+.sec:nth-of-type(3n) .sec-head h2::after{background:linear-gradient(90deg,#034746,#C9A86A)}
+
+/* --- 36: Empty state রঙিন, গোছানো --- */
+.empty{padding:38px 20px;background:linear-gradient(180deg,#FFFFFF,#F8FBF8)}
+.empty .big{width:74px;height:74px;margin:0 auto 14px;border-radius:50%;
+  background:#EDF5EF;border:1px solid #DCE8E0;display:grid;place-items:center;
+  font-size:32px;color:#034746}
+.empty .big:empty::before{content:"✦";color:#9A7B2D}
+.empty h3{color:#034746;font-size:var(--fs-4);margin-bottom:5px}
+.empty p{font-size:var(--fs-2)}
+
+/* --- 37: Checkout/track/account উপরের ফাঁকা কম + trust strip --- */
+.page-title{padding-top:16px}
+.two-col{padding-top:14px}
+.auth-box{margin:18px auto 26px}
+body[data-view="checkout"] .app::after,
+body[data-view="track"] .app::after,
+body[data-view="account"] .app::after{
+  content:"ক্যাশ অন ডেলিভারি  •  সারা দেশে হোম ডেলিভারি  •  ৭ দিনে exchange  •  বিকাশ / নগদ / কার্ড";
+  display:block;max-width:1180px;margin:4px auto 22px;padding:12px 16px;
+  background:#EDF5EF;border:1px solid #DCE8E0;border-radius:var(--r-md);
+  color:#034746;font-size:13px;font-weight:700;text-align:center}
+@media(max-width:760px){
+  body[data-view="checkout"] .app::after,
+  body[data-view="track"] .app::after,
+  body[data-view="account"] .app::after{margin:4px 12px 20px}
+}
+
+/* --- 38: Product page লম্বা কম — review scroll-box, ঘন padding --- */
+@media(max-width:760px){
+  .pd{gap:16px;padding:10px 0 18px}
+  .panel{padding:15px 13px}
+  .review-grid{max-height:440px;overflow-y:auto;padding-right:4px;
+    -webkit-mask-image:linear-gradient(180deg,#17302E calc(100% - 30px),transparent);
+    mask-image:linear-gradient(180deg,#17302E calc(100% - 30px),transparent)}
+  .review{padding:10px 0}
+  .qa-item{padding:9px 0}
+  .info-lines{gap:7px;padding:13px 14px}
+  .pd-actions{margin:15px 0}
+  .opt-label{margin:13px 0 7px}
+}
+
+/* --- 39: Home লম্বা কম — section না কমিয়ে ঘন সাজানো --- */
+.sec{padding:30px 0 6px}
+@media(max-width:760px){
+  .sec{padding:20px 0 3px}
+  .sec-head{margin-bottom:10px}
+  .card-img{aspect-ratio:1/.92}
+  .cat-card{aspect-ratio:1/.92}
+  .gender-card,.season-card{min-height:142px}
+  .journal-card img{aspect-ratio:16/7}
+  .insta-grid{gap:6px}
+  .offer-grid,.bundle-grid,.review-grid{gap:8px}
+  .trust-grid{gap:8px}
+  .footer-in{padding:22px 14px 10px}
+}
+
+/* --- 40: Loading logo poster/video/fallback একই মাপ --- */
+.loader-logo{width:min(340px,86vw);aspect-ratio:16/9;border-radius:var(--r-lg);
+  background:#EDF5EF;overflow:hidden}
+.loader-logo video{width:100%;height:100%;object-fit:contain;background:#EDF5EF}
+.loader-logo .loader-fallback{width:100%;height:100%;object-fit:contain}
+
+/* --- Overflow পাহারা --- */
+img,video{max-width:100%}
+.toolbar,.role-switcher,.bars,.admin-side,.table-scroll{min-width:0;max-width:100%}
+.grid>*,.stat-grid>*,.dash-grid>*,.pos-layout>*{min-width:0}
+
+/* ROUND 6 screenshot-check সংশোধন */
+.cat-pill,.chip{white-space:nowrap}
+.topbar-phone span{display:inline}
+@media(max-width:760px){
+  /* 32: মোবাইলে slogan বাদ, phone নম্বর + icon স্পষ্ট (33) */
+  .topbar-slogan{display:none}
+  .topbar-in{justify-content:flex-end}
+  .topbar-phone{margin-right:6px}
+  .chat-fab{bottom:calc(66px + env(safe-area-inset-bottom,0px) + 30px)}
+  body[data-view="product"] .chat-fab{bottom:calc(66px + env(safe-area-inset-bottom,0px) + 104px)}
+  .to-top{bottom:calc(66px + env(safe-area-inset-bottom,0px) + 30px)}
+  body[data-view="product"] .to-top{bottom:calc(66px + env(safe-area-inset-bottom,0px) + 104px)}
+  .bottombar button{min-height:54px}
+  .sticky-buy{bottom:calc(64px + env(safe-area-inset-bottom,0px))}
+  /* 39: home আরো ঘন */
+  .hero-box{min-height:252px}
+  .slide img{min-height:252px;max-height:282px}
+  .sec{padding:17px 0 2px}
+  .card-img{aspect-ratio:1/.88}
+  .gender-card,.season-card{min-height:134px}
+  .journal-card img{aspect-ratio:16/6.5}
+}
+@media(max-width:360px){
+  .topbar-phone{font-size:12.5px;margin-right:2px}
+}
+
+/* page-in transform sticky-buy/FAB-এর fixed অবস্থান ভাঙে — শুধু fade */
+.app.page-in{animation-name:pageFade}
+@keyframes pageFade{from{opacity:0}to{opacity:1}}
