@@ -94,6 +94,16 @@ const DISTRICT_EN = { "ঢাকা":"Dhaka","গাজীপুর":"Gazipur","
 const districtLabel = d => S.lang === "bn" ? d : (DISTRICT_EN[d] || d);
 // পাশে আরো আছে বোঝানোর তির-ইশারা (scroll row-র ডান ধারে আটকে থাকে)
 const scrollHint = () => `<span class="scroll-hint" aria-hidden="true" style="position:sticky;right:2px;flex:0 0 auto;z-index:2;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:50%;background:rgba(3,71,70,.88);color:#fff;font-size:18px;line-height:1;box-shadow:0 2px 8px rgba(0,0,0,.25);pointer-events:none">›</span>`;
+// পাশে-scroll সারি: scroll না লাগলে hint লুকানো, শেষে পৌঁছালে hint সরে যাবে
+// (শেষ pill পুরো দেখা যাবে); মাঝখানে থাকলে ডান ধারে fade + › hint স্পষ্ট।
+function markScrollRows(){
+  $$(".catnav-in,.quick-row,.admin-side").forEach(el => {
+    el.classList.remove("no-scroll");
+    const fits = el.scrollWidth <= el.clientWidth + 2;
+    el.classList.toggle("no-scroll", fits);
+    el.classList.toggle("at-end", !fits && el.scrollLeft + el.clientWidth >= el.scrollWidth - 2);
+  });
+}
 // Enter/Space দিয়ে div-card চালু করা (keyboard ব্যবহারকারীর জন্য)
 const keyAct = fn => `tabindex="0" role="button" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${fn}}"`;
 // order ID: সময় + counter + random, আগের order-এর সঙ্গে মিললে আবার বানায়
@@ -298,8 +308,24 @@ const IC = {
   phone:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M6.6 10.8c1.4 2.8 3.8 5.1 6.6 6.6l2.2-2.2c.3-.3.7-.4 1-.2 1.1.4 2.3.6 3.6.6.6 0 1 .4 1 1V20c0 .6-.4 1-1 1C10.6 21 3 13.4 3 4c0-.6.4-1 1-1h3.5c.6 0 1 .4 1 1 0 1.2.2 2.5.6 3.6.1.3 0 .7-.2 1l-2.3 2.2z"/></svg>',
   pin:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M12 21s-6.5-5.6-6.5-10.4A6.5 6.5 0 0 1 12 4a6.5 6.5 0 0 1 6.5 6.6C18.5 15.4 12 21 12 21z"/><circle cx="12" cy="10.6" r="2.3"/></svg>',
   tap:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11.5V6a1.8 1.8 0 0 1 3.6 0v4.5l4.6 1.6c1 .35 1.6 1.3 1.4 2.3l-.9 4.2A3.5 3.5 0 0 1 14.3 21h-2.6a5 5 0 0 1-4-2L4.6 14a1.9 1.9 0 0 1 2.9-2.3L9 13.5"/><path d="M12.6 3.2v1.6M6.4 4.6l1.1 1.2M18.8 4.6l-1.1 1.2"/></svg>',
-  eye:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>'
+  eye:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="3"/></svg>',
+  card:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><rect x="3" y="5.5" width="18" height="13" rx="2.5"/><path d="M3 10h18M6.5 15h4"/></svg>',
+  wallet:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M4 7.5A2.5 2.5 0 0 1 6.5 5h11A2.5 2.5 0 0 1 20 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-11A2.5 2.5 0 0 1 4 16.5z"/><path d="M15.5 12.5h.01" stroke-width="2.8" stroke-linecap="round"/><path d="M4 9.5h16"/></svg>',
+  check:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="m4.5 12.5 5 5L19.5 7"/></svg>',
+  clock:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
+  star:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="m12 3.5 2.6 5.3 5.9.9-4.3 4.1 1 5.8-5.2-2.7-5.2 2.7 1-5.8L3.5 9.7l5.9-.9z"/></svg>',
+  tag:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M3.5 12.5v-9h9L21 12l-8.5 8.5z"/><circle cx="8" cy="8" r="1.6" fill="currentColor"/></svg>',
+  users:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="9" cy="8.5" r="3.2"/><path d="M3.5 19.5c1-3 3-4.5 5.5-4.5s4.5 1.5 5.5 4.5M16 5.6a3.2 3.2 0 0 1 0 5.9M17.5 15.2c1.6.5 2.7 1.9 3.2 4.3"/></svg>',
+  chart:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M4 4v16h16"/><path d="M8 16v-5M12.5 16V8M17 16v-8"/></svg>',
+  list:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round"><path d="M8.5 6h12M8.5 12h12M8.5 18h12"/><circle cx="4.5" cy="6" r="1.1" fill="currentColor"/><circle cx="4.5" cy="12" r="1.1" fill="currentColor"/><circle cx="4.5" cy="18" r="1.1" fill="currentColor"/></svg>',
+  gear:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><circle cx="12" cy="12" r="3.2"/><path d="M12 3.5v3M12 17.5v3M3.5 12h3M17.5 12h3M6 6l2.1 2.1M15.9 15.9 18 18M18 6l-2.1 2.1M8.1 15.9 6 18"/></svg>',
+  gift:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><rect x="4" y="10" width="16" height="10" rx="1.5"/><path d="M3 6.5h18V10H3zM12 6.5V20M12 6.5a3 3 0 1 1 3-3c0 2-3 3-3 3zm0 0a3 3 0 1 0-3-3c0 2 3 3 3 3z"/></svg>',
+  trash:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6.5h16M9.5 6V4h5v2M6 6.5l1 13h10l1-13M10 10.5v6M14 10.5v6"/></svg>',
+  spark:'<svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2.5 14 9l6.5 3L14 15l-2 6.5L10 15 3.5 12 10 9z"/></svg>',
+  undo:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8.5 5.5 4.5 9.5l4 4"/><path d="M4.5 9.5H14a5.5 5.5 0 0 1 0 11h-3"/></svg>',
+  ruler:'<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17.5 17.5 3l3.5 3.5L6.5 21z"/><path d="m8 16 1.8 1.8M11 13l1.8 1.8M14 10l1.8 1.8M17 7l1.8 1.8"/></svg>'
 };
+const headIc = ic => `<span class="head-ic" aria-hidden="true">${ic}</span>`;
 const socialLinks = () => `
   <a class="soc tap44 soc-fb" href="${STORE_INFO.facebook}" target="_blank" rel="noopener" aria-label="Facebook (Demo link)">${IC.fb}</a>
   <a class="soc tap44 soc-ig" href="${STORE_INFO.instagram}" target="_blank" rel="noopener" aria-label="Instagram (Demo link)">${IC.ig}</a>
@@ -408,7 +434,7 @@ function renderChrome(){
         <a class="tap44" href="#" onclick="go('delivery');return false">${IC.truck} ${bn ? "ডেলিভারি ম্যান ড্যাশবোর্ড" : "Delivery Man Dashboard"}</a>
         <a class="tap44" href="#" onclick="go('cashier');return false">${IC.cash} ${bn ? "ক্যাশিয়ার / POS" : "Cashier / POS"}</a></div>
       <div><h3>${bn ? "যোগাযোগ" : "Contact"}</h3>
-        <p style="font-size:15px"><a class="tap44" href="${STORE_INFO.whatsapp}" target="_blank" rel="noopener">${bn ? "কল / WhatsApp" : "Call / WhatsApp"}: ${STORE_INFO.phoneDisplay} <small>(${bn ? STORE_INFO.phoneNote : STORE_INFO.phoneNoteEn})</small></a><br>
+        <p style="font-size:15px"><a class="tap44" href="${STORE_INFO.whatsapp}" target="_blank" rel="noopener">${IC.phone} ${bn ? "কল / WhatsApp" : "Call / WhatsApp"}: ${STORE_INFO.phoneDisplay} <small>(${bn ? STORE_INFO.phoneNote : STORE_INFO.phoneNoteEn})</small></a><br>
          ${STORE_INFO.email} <small>(${STORE_INFO.emailNote})</small><br>
          ${bn ? STORE_INFO.addressBn : STORE_INFO.addressEn}<br>
          ${bn ? STORE_INFO.hoursBn : STORE_INFO.hoursEn}<br>
@@ -522,7 +548,7 @@ function cardHTML(p){
         ${p.old ? `<span class="old-price">${money(p.old)}</span>` : ""}</div>
       <div class="card-meta"><span class="stars" style="color:#7A5E10" aria-label="${S.lang === "bn" ? "রেটিং" : "Rating"} ${p.rating || 0}">${ratingText(p)}</span>
         <span class="swatches">${swatches}</span></div>
-      ${p.stock <= 6 && p.stock > 0 ? `<div class="stock-note"> ${t("onlyLeft")} ${p.stock} ${t("left")}</div>
+      ${p.stock <= 6 && p.stock > 0 ? `<div class="stock-note">${headIc(IC.clock)}${t("onlyLeft")} ${p.stock} ${t("left")}</div>
         <div class="stock-bar"><i style="width:${Math.max(8, p.stock * 8)}%"></i></div>` : ""}
       <div class="card-actions">
         <button class="btn tap44" ${p.stock ? "" : "disabled"} aria-label="${t("addCart")}: ${esc(pName(p))}" onclick="addToCart(${p.id},false,event)">${p.stock ? (S.lang === "bn" ? "কার্টে নিন" : "Add to Cart") : t("outStock")}</button>
@@ -632,7 +658,7 @@ function homeHTML(){
         ${i === S.slide ? 'aria-current="true"' : ""} aria-label="${esc(s[1])}" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();${s[4] === "offer" ? "openOffer()" : `openShop('${s[4]}')`}}">
       <img src="${banners[i]}"${imgWH(banners[i])} alt="${esc(s[0])}" ${i === 0 ? 'fetchpriority="high"' : 'loading="lazy"'}>
       <div class="slide-shade"></div>
-      <div class="slide-text"><div class="kicker"> ${esc(s[0])}</div><h1>${esc(s[1])}</h1>
+      <div class="slide-text"><div class="kicker">${headIc(IC.spark)}${esc(s[0])}</div><h1>${esc(s[1])}</h1>
         <p>${esc(s[2])}</p><button class="btn gold shine tap44" tabindex="${i === S.slide ? "0" : "-1"}" onclick="event.stopPropagation();${s[4] === "offer" ? "openOffer()" : `openShop('${s[4]}')`}">${esc(s[3])} →</button></div>
     </div>`).join("")}
     <button class="hero-arrow prev tap44" onclick="event.stopPropagation();moveSlide(-1)" aria-label="${bn ? "আগের ছবি" : "Previous slide"}">‹</button>
@@ -660,10 +686,10 @@ function homeHTML(){
     <div class="sec-head"><h2>${bn ? "কার জন্য কিনছেন?" : "Shop by Gender"}</h2></div>
     <div class="gender-grid">
       <div class="gender-card reveal" onclick="openCollection('women')" ${keyAct("openCollection('women')")} aria-label="${bn ? "মহিলাদের কালেকশন দেখুন" : "Shop women"}"><img src="assets/banner-1.jpg" width="1200" height="1800" alt="${bn ? "মহিলাদের পোশাক" : "Women"}" loading="lazy">
-        <div><small> ${bn ? "শাড়ি • থ্রি পিস • কুর্তি" : "Saree • Three Piece • Kurti"}</small>
+        <div><small>${headIc(IC.heart)}${bn ? "শাড়ি • থ্রি পিস • কুর্তি" : "Saree • Three Piece • Kurti"}</small>
         <h3>${bn ? "মহিলাদের কালেকশন" : "Women's Collection"}</h3><span class="btn gold shine">${bn ? "দেখুন" : "Shop"} →</span></div></div>
       <div class="gender-card reveal" onclick="openCollection('men')" ${keyAct("openCollection('men')")} aria-label="${bn ? "পুরুষদের কালেকশন দেখুন" : "Shop men"}"><img src="assets/men-panjabi-2.jpg" width="794" height="794" alt="${bn ? "পুরুষদের পোশাক" : "Men"}" loading="lazy">
-        <div><small> ${bn ? "পাঞ্জাবি • গেঞ্জি • হুডি • প্যান্ট • পাইজামা" : "Panjabi • T-Shirt • Hoodie • Pant • Pajama"}</small>
+        <div><small>${headIc(IC.tag)}${bn ? "পাঞ্জাবি • গেঞ্জি • হুডি • প্যান্ট • পাইজামা" : "Panjabi • T-Shirt • Hoodie • Pant • Pajama"}</small>
         <h3>${bn ? "পুরুষদের কালেকশন" : "Men's Collection"}</h3><span class="btn gold shine">${bn ? "দেখুন" : "Shop"} →</span></div></div>
     </div></section>
 
@@ -688,10 +714,10 @@ function homeHTML(){
     <div class="sec-head"><h2>${bn ? "ঋতু অনুযায়ী সাজ" : "Shop by Season"}</h2></div>
     <div class="season-grid">
       <div class="season-card winter reveal" onclick="openCollection('winter')" ${keyAct("openCollection('winter')")} aria-label="${bn ? "শীতের পোশাক দেখুন" : "Shop winter"}"><img src="assets/men-sweater-1.jpg" width="760" height="760" alt="${bn ? "শীতের পোশাক" : "Winter"}" loading="lazy">
-        <div><small> ${bn ? "হুডি • সোয়েটার • জ্যাকেট" : "Hoodie • Sweater • Jacket"}</small>
+        <div><small>${headIc(IC.spark)}${bn ? "হুডি • সোয়েটার • জ্যাকেট" : "Hoodie • Sweater • Jacket"}</small>
         <h3>${bn ? "শীতের পোশাক" : "Winter Collection"}</h3><span class="btn gold shine">${bn ? "দেখুন" : "Shop"} →</span></div></div>
       <div class="season-card summer reveal" onclick="openCollection('summer')" ${keyAct("openCollection('summer')")} aria-label="${bn ? "গরমের পোশাক দেখুন" : "Shop summer"}"><img src="assets/women-summer-1.jpg" width="760" height="760" alt="${bn ? "গরমের পোশাক" : "Summer"}" loading="lazy">
-        <div><small> ${bn ? "হালকা কটন • গেঞ্জি • কুর্তি" : "Light Cotton • Tee • Kurti"}</small>
+        <div><small>${headIc(IC.eye)}${bn ? "হালকা কটন • গেঞ্জি • কুর্তি" : "Light Cotton • Tee • Kurti"}</small>
         <h3>${bn ? "গরমের পোশাক" : "Summer Collection"}</h3><span class="btn gold shine">${bn ? "দেখুন" : "Shop"} →</span></div></div>
     </div></section>
 
@@ -704,7 +730,7 @@ function homeHTML(){
     <div class="grid">${popular.map(cardHTML).join("")}</div></section>
 
   <section class="sec wrap"><div class="flash reveal">
-    <div><h2> ${t("flash")}</h2><p>${t("flashP")}</p></div>
+    <div><h2>${headIc(IC.clock)}${t("flash")}</h2><p>${t("flashP")}</p></div>
     <div class="countdown" id="countdown" role="timer" aria-label="${bn ? "Demo countdown — রাত ১২টা পর্যন্ত বাকি সময়" : "Demo countdown to midnight"}">
       <div><b id="cdH">--</b><small>${t("hour")}</small></div>
       <div><b id="cdM">--</b><small>${t("min")}</small></div>
@@ -714,15 +740,15 @@ function homeHTML(){
   </div></section>
 
   <section class="sec wrap"><div class="offer-grid">
-    <div class="offer-card a reveal" onclick="openOffer()" ${keyAct("openOffer()")} aria-label="${esc(t("offer1")[0])}"><h3> ${t("offer1")[0]}</h3><p>${t("offer1")[1]}</p>
+    <div class="offer-card a reveal" onclick="openOffer()" ${keyAct("openOffer()")} aria-label="${esc(t("offer1")[0])}"><h3>${headIc(IC.truck)}${t("offer1")[0]}</h3><p>${t("offer1")[1]}</p>
       <span class="offer-link">${bn ? "অফারের পণ্য দেখুন" : "View offer items"} →</span></div>
-    <div class="offer-card b reveal" onclick="applyOfferCoupon()" ${keyAct("applyOfferCoupon()")} aria-label="${esc(t("offer2")[0])}"><h3> ${t("offer2")[0]}</h3><p>${t("offer2")[1]}</p>
+    <div class="offer-card b reveal" onclick="applyOfferCoupon()" ${keyAct("applyOfferCoupon()")} aria-label="${esc(t("offer2")[0])}"><h3>${headIc(IC.cash)}${t("offer2")[0]}</h3><p>${t("offer2")[1]}</p>
       <span class="offer-link">${bn ? "Coupon চালু করুন" : "Activate coupon"} →</span></div>
   </div></section>
 
   <section class="sec wrap lookbook-sec"><div class="lookbook reveal">
     <div class="lookbook-img"><img src="assets/banner-4.jpg" width="1200" height="799" alt="${bn ? "ঐতিহ্যবাহী পোশাকে মডেল" : "Model in traditional clothing"}" loading="lazy"></div>
-    <div class="lookbook-text"><div class="kicker dark"> ${bn ? "লুকবুক" : "LOOKBOOK"}</div>
+    <div class="lookbook-text"><div class="kicker dark">${headIc(IC.eye)}${bn ? "লুকবুক" : "LOOKBOOK"}</div>
       <h2>${bn ? "ঐতিহ্য আর আধুনিকতার মিলন" : "Where Heritage Meets Modern"}</h2>
       <p>${bn ? "জামদানির বুনন থেকে পাঞ্জাবির embroidery — প্রতিটা পোশাকে যত্নের ছোঁয়া। ছবিতে যা দেখছেন, হাতে পেয়েও তাই পাবেন, delivery-র সামনে দেখে নেওয়ার সুযোগসহ।"
               : "From Jamdani weaving to panjabi embroidery — every piece is made with care. What you see is what you receive."}</p>
@@ -757,11 +783,11 @@ function homeHTML(){
 
   <section class="sec wrap"><div class="why reveal">
     <img src="assets/banner-3.jpg" width="1200" height="800" alt="${bn ? "যত্নে বোনা পোশাক" : "Carefully woven clothing"}" loading="lazy">
-    <div><div class="kicker dark"> ${bn ? "আমাদের প্রতিশ্রুতি" : "OUR PROMISE"}</div><h2>${t("why")}</h2><p>${t("whyP")}</p>
+    <div><div class="kicker dark">${headIc(IC.shield)}${bn ? "আমাদের প্রতিশ্রুতি" : "OUR PROMISE"}</div><h2>${t("why")}</h2><p>${t("whyP")}</p>
       <div class="stats">
-        <div><b data-count="${S.products.reduce((a,p)=>a+(p.sold||0),0)}">0</b><span>${t("statCust")}</span></div>
-        <div><b data-count="${S.products.length}">0</b><span>${t("statProd")}</span></div>
-        <div><b>${(S.products.reduce((a, p) => a + (p.rating || 0), 0) / Math.max(1, S.products.filter(p => p.rating).length)).toFixed(1)}★</b><span>${t("statRate")}</span></div>
+        <div class="stat-badge"><span class="stat-ic" aria-hidden="true">${IC.box}</span><b data-count="${S.products.reduce((a,p)=>a+(p.sold||0),0)}">0</b><span>${t("statCust")}</span></div>
+        <div class="stat-badge"><span class="stat-ic" aria-hidden="true">${IC.grid}</span><b data-count="${S.products.length}">0</b><span>${t("statProd")}</span></div>
+        <div class="stat-badge"><span class="stat-ic gold" aria-hidden="true">${IC.star}</span><b>${(S.products.reduce((a, p) => a + (p.rating || 0), 0) / Math.max(1, S.products.filter(p => p.rating).length)).toFixed(1)}★</b><span>${t("statRate")}</span></div>
       </div>
       <p style="font-size:13px;color:var(--muted);margin-top:8px">${bn ? "উপরের সংখ্যাগুলো Demo — আসল দোকানে আসল সংখ্যা বসবে।" : "Numbers above are demo figures — real numbers will appear in the live store."}</p>
       <p style="margin-top:16px"><button class="btn tap44" onclick="goInfo('about')">${bn ? "আমাদের সম্পর্কে জানুন" : "About Us"} →</button></p>
@@ -807,7 +833,7 @@ function homeHTML(){
   </section>
 
   <section class="sec wrap"><div class="newsletter reveal">
-    <h2> ${t("newsT")}</h2><p>${t("newsP")}</p>
+    <h2>${headIc(IC.tag)}${t("newsT")}</h2><p>${t("newsP")}</p>
     <form onsubmit="subscribeNews(event,this)">
       <label class="sr-only" for="newsEmail" style="position:absolute;left:-9999px">${bn ? "আপনার email" : "Your email"}</label>
       <input id="newsEmail" name="email" type="email" autocomplete="email" required placeholder="your@email.com">
@@ -965,7 +991,7 @@ function shopHTML(){
       ${filterOn ? `<button class="chip tap44" onclick="clearFilters()"> ${S.lang === "bn" ? "সব filter মুছুন" : "Clear all filters"}</button>` : ""}
     </div>
     ${shown.length ? `<div class="grid">${shown.map(cardHTML).join("")}</div>` :
-      `<div class="empty"><div class="big"></div><h2 style="color:#034746;font-size:var(--fs-4);margin-bottom:4px">${t("noResult")}</h2><p>${t("noResultP")}</p>
+      `<div class="empty"><div class="big" aria-hidden="true">${IC.search}</div><h2 style="color:#034746;font-size:var(--fs-4);margin-bottom:4px">${t("noResult")}</h2><p>${t("noResultP")}</p>
        <p style="margin-top:16px"><button class="btn tap44" onclick="S.shop.cat='all';S.shop.collection='';clearFilters()">${t("all")}</button></p></div>`}
     ${list.length > S.shop.shown ? `<div class="loadmore">
       <button class="btn ghost tap44" onclick="loadMoreProducts(this)">${t("loadMore")} (${list.length - S.shop.shown})</button></div>` : ""}
@@ -992,7 +1018,7 @@ function openProduct(id){
 function sizeGuide(){
   const bn = S.lang === "bn";
   $("#modalWrap").innerHTML = `<div class="modal">
-    <div style="display:flex;justify-content:space-between;align-items:center"><h2> ${bn ? "সাইজ গাইড" : "Size Guide"}</h2>
+    <div style="display:flex;justify-content:space-between;align-items:center"><h2>${headIc(IC.list)}${bn ? "সাইজ গাইড" : "Size Guide"}</h2>
     <button class="x-btn tap44" aria-label="${closeLabel()}" onclick="closeModal()"></button></div>
     <div class="table-scroll" tabindex="0" role="region" aria-label="${bn ? "সাইজের তালিকা — পাশে স্ক্রল করুন" : "Size table — scroll sideways"}"><table>
       <tr><th>${bn ? "সাইজ" : "Size"}</th><th>${bn ? "পোশাকের বুক (ইঞ্চি)" : "Garment chest"}</th><th>${bn ? "লম্বা" : "Length"}</th><th>${bn ? "কোমর (প্যান্ট)" : "Waist"}</th></tr>
@@ -1032,7 +1058,7 @@ function reorder(id){
 }
 function productHTML(){
   const p = findP(S.productId);
-  if (!p) return `<div class="wrap"><div class="empty" style="margin-top:28px"><div class="big"></div>
+  if (!p) return `<div class="wrap"><div class="empty" style="margin-top:28px"><div class="big" aria-hidden="true">${IC.box}</div>
     <h1>${S.lang === "bn" ? "পণ্য পাওয়া যায়নি" : "Product not found"}</h1>
     <p style="margin-top:12px"><button class="btn tap44" onclick="openShop('all')">${t("all")}</button></p></div></div>`;
   const off = discountPct(p);
@@ -1301,7 +1327,7 @@ function cartTotals(area){
   return { sub, disc, couponDisc, pointsDisc, del, total: sub - disc + del, qty };
 }
 function cartItemsHTML(inDrawer){
-  if (!S.cart.length) return `<div class="empty"><div class="big"></div>
+  if (!S.cart.length) return `<div class="empty"><div class="big" aria-hidden="true">${IC.cart}</div>
     <h3>${t("emptyCart")}</h3><p>${t("emptyCartP")}</p>
     <p style="margin-top:16px"><button class="btn tap44" onclick="closeDrawer();openShop('all')">${t("startShop")}</button></p></div>`;
   return S.cart.map((i, idx) => { const p = findP(i.id); if (!p) return ""; return `
@@ -1312,7 +1338,7 @@ function cartItemsHTML(inDrawer){
           <span class="qty small"><button class="tap44" aria-label="${S.lang === "bn" ? "পরিমাণ কমান" : "Decrease quantity"}: ${esc(pName(p))}" onclick="cartQty(${idx},-1)">−</button><b aria-live="polite">${i.qty}</b>
             <button class="tap44" aria-label="${S.lang === "bn" ? "পরিমাণ বাড়ান" : "Increase quantity"}: ${esc(pName(p))}" onclick="cartQty(${idx},1)">+</button></span>
           <b style="color:var(--primary)">${money(p.price * i.qty)}</b>
-          <button class="remove-btn tap44" aria-label="${S.lang === "bn" ? "কার্ট থেকে বাদ দিন" : "Remove from cart"}: ${esc(pName(p))}" onclick="cartRemove(${idx})"> ${S.lang === "bn" ? "বাদ দিন" : "Remove"}</button>
+          <button class="remove-btn tap44" aria-label="${S.lang === "bn" ? "কার্ট থেকে বাদ দিন" : "Remove from cart"}: ${esc(pName(p))}" onclick="cartRemove(${idx})">${headIc(IC.trash)}${S.lang === "bn" ? "বাদ দিন" : "Remove"}</button>
         </div></div></div>`; }).join("");
 }
 function summaryHTML(withCoupon){
@@ -1392,7 +1418,7 @@ function closeDrawer(){
   drawerReturnFocus = null;
 }
 function cartHTML(){
-  return `<div class="wrap"><div class="page-title"><h1> ${t("cart")}</h1></div>
+  return `<div class="wrap"><div class="page-title"><h1>${headIc(IC.cart)}${t("cart")}</h1></div>
     <div class="two-col"><div><h2 style="position:absolute;left:-9999px">${S.lang === "bn" ? "কার্টের পণ্য" : "Cart items"}</h2>${cartItemsHTML(false)}
       ${S.cart.length ? `<button class="btn ghost tap44" onclick="openShop('all')">← ${t("continueShop")}</button>` : ""}</div>
     <aside class="summary"><h2>${S.lang === "bn" ? "হিসাব" : "Summary"}</h2>${summaryHTML(true)}
@@ -1402,14 +1428,14 @@ function cartHTML(){
 
 /* ---------- Checkout + payment (Demo) ---------- */
 const PAY = {
-  cod:  { bn:"ক্যাশ অন ডেলিভারি", en:"Cash on Delivery", ic:"", d_bn:"পণ্য হাতে পেয়ে টাকা দিন", d_en:"Pay when you receive" },
-  bkash:{ bn:"বিকাশ", en:"bKash", ic:"", d_bn:"বিকাশে অগ্রিম payment (Demo)", d_en:"Advance payment via bKash (Demo)" },
-  nagad:{ bn:"নগদ", en:"Nagad", ic:"", d_bn:"নগদে অগ্রিম payment (Demo)", d_en:"Advance payment via Nagad (Demo)" },
-  card: { bn:"কার্ড", en:"Card", ic:"", d_bn:"Visa / Mastercard (Demo)", d_en:"Visa / Mastercard (Demo)" }
+  cod:  { bn:"ক্যাশ অন ডেলিভারি", en:"Cash on Delivery", ic:IC.cash, d_bn:"পণ্য হাতে পেয়ে টাকা দিন", d_en:"Pay when you receive" },
+  bkash:{ bn:"বিকাশ", en:"bKash", ic:IC.phone, d_bn:"বিকাশে অগ্রিম payment (Demo)", d_en:"Advance payment via bKash (Demo)" },
+  nagad:{ bn:"নগদ", en:"Nagad", ic:IC.wallet, d_bn:"নগদে অগ্রিম payment (Demo)", d_en:"Advance payment via Nagad (Demo)" },
+  card: { bn:"কার্ড", en:"Card", ic:IC.card, d_bn:"Visa / Mastercard (Demo)", d_en:"Visa / Mastercard (Demo)" }
 };
 function checkoutHTML(){
   if (!S.cart.length) return `<div class="wrap"><div class="empty" style="margin-top:32px">
-    <div class="big"></div><h1>${t("emptyCart")}</h1><p>${t("emptyCartP")}</p>
+    <div class="big" aria-hidden="true">${IC.cart}</div><h1>${t("emptyCart")}</h1><p>${t("emptyCartP")}</p>
     <p style="margin-top:16px"><button class="btn tap44" onclick="openShop('all')">${t("startShop")}</button></p></div></div>`;
   const u = S.user || {}; const cf = S.coForm;
   // জেলা অনুযায়ী delivery এলাকা/charge ঠিক হবে — অমিল হবে না
@@ -1467,7 +1493,7 @@ function checkoutHTML(){
               .map(s => `<option value="${s}" ${cf.slot === s ? "selected" : ""}>${slotLabel(s)}</option>`).join("")}</select></div>
         <label class="radio-card ${cf.gift ? "active" : ""}" style="align-self:end">
           <input type="checkbox" id="coGift" name="gift" autocomplete="off" ${cf.gift ? "checked" : ""} onchange="S.coForm.gift=this.checked;saveAll();render()">
-          <span><b> ${S.lang === "bn" ? "গিফট মোড়ক" : "Gift wrap"}</b><small>${S.lang === "bn" ? "Demo-তে ফ্রি" : "Free in demo"}</small></span></label>
+          <span><b>${headIc(IC.gift)}${S.lang === "bn" ? "গিফট মোড়ক" : "Gift wrap"}</b><small>${S.lang === "bn" ? "Demo-তে ফ্রি" : "Free in demo"}</small></span></label>
       </div>
       <div class="field"><label for="coNote">${S.lang === "bn" ? "নোট (না দিলেও চলবে)" : "Note (optional)"}</label>
         <textarea id="coNote" name="note" autocomplete="off" rows="2" placeholder="${S.lang === "bn" ? "বিশেষ কিছু জানাতে চাইলে লিখুন" : "Anything we should know"}" oninput="S.coForm.note=this.value;saveAll()">${esc(cf.note || "")}</textarea></div>
@@ -1538,7 +1564,7 @@ function submitOrder(e){
 function paymentModal(){
   const o = pendingOrder, pay = PAY[o.pay];
   $("#modalWrap").innerHTML = `<div class="modal">
-    <div style="text-align:center"><div style="font-size:44px">${pay.ic}</div>
+    <div style="text-align:center"><div class="pay-modal-ic" aria-hidden="true">${pay.ic}</div>
       <h2>${pay[S.lang]} ${S.lang === "bn" ? "পেমেন্ট" : "Payment"}</h2>
       <div class="demo-note"> ${S.lang === "bn" ? "ডেমো পেমেন্ট" : "DEMO PAYMENT"} — ${S.lang === "bn"
         ? "আসল টাকা কাটবে না। PIN, OTP বা card নম্বর এখানে চাওয়া হয় না। আসল দোকানে payment gateway বসলে এই জায়গায় আসল payment page আসবে।"
@@ -1563,7 +1589,7 @@ function finishOrder(){
 }
 function successHTML(){
   const o = S.lastOrder;
-  if (!o) return `<div class="wrap"><div class="empty" style="margin-top:32px"><div class="big"></div>
+  if (!o) return `<div class="wrap"><div class="empty" style="margin-top:32px"><div class="big" aria-hidden="true">${IC.box}</div>
     <h1>${S.lang === "bn" ? "এখনো কোনো order হয়নি" : "No order yet"}</h1>
     <p style="margin-top:12px"><button class="btn tap44" onclick="openShop('all')">${t("startShop")}</button></p></div></div>`;
   return `<div class="wrap"><div class="success-box reveal in">
@@ -1588,10 +1614,10 @@ function successHTML(){
 
 /* ---------- Order tracking ---------- */
 const STATUS = [
-  { bn:"অর্ডার নেওয়া হয়েছে", en:"Order received", ic:"" },
-  { bn:"Confirm করা হয়েছে", en:"Confirmed", ic:"" },
-  { bn:"পাঠানো হয়েছে", en:"Shipped", ic:"" },
-  { bn:"Delivery সম্পন্ন", en:"Delivered", ic:"" }
+  { bn:"অর্ডার নেওয়া হয়েছে", en:"Order received", ic:IC.box },
+  { bn:"Confirm করা হয়েছে", en:"Confirmed", ic:IC.check },
+  { bn:"পাঠানো হয়েছে", en:"Shipped", ic:IC.truck },
+  { bn:"Delivery সম্পন্ন", en:"Delivered", ic:IC.home }
 ];
 const statusLabel = o => (STATUS[o.status] || STATUS[0])[S.lang];
 let trackQuery = "";
@@ -1601,7 +1627,7 @@ function trackHTML(){
   const qPhone = normalizePhone(q);
   const found = q ? S.orders.filter(o => o.id.toLowerCase() === q.toLowerCase() || o.phone === qPhone) : [];
   return `<div class="wrap" style="max-width:760px">
-    <div class="page-title"><h1> ${t("track")}</h1>
+    <div class="page-title"><h1>${headIc(IC.pin)}${t("track")}</h1>
       <p>${S.lang === "bn" ? "Order নম্বর অথবা মোবাইল নম্বর দিন।" : "Enter order ID or mobile number."}</p>
       <p class="track-demo-hint">${S.lang === "bn" ? "Demo order দিয়ে test করতে চাইলে" : "To test with the demo order"} <button type="button" class="tap44" onclick="trackQuery='DEMO-1001';render()">DEMO-1001</button></p></div>
     <form class="panel" style="display:flex;gap:8px;margin:16px 0" onsubmit="event.preventDefault();trackQuery=this.q.value;render()">
@@ -1609,7 +1635,7 @@ function trackHTML(){
       <input id="trackInput" name="q" autocomplete="off" value="${esc(q)}" placeholder="${S.lang === "bn" ? "Order নম্বর বা 01XXXXXXXXX" : "Order ID or 01XXXXXXXXX"}"
         style="flex:1;border:1.5px solid var(--border);border-radius:11px;padding:12px 12px;min-width:0;outline:none">
       <button class="btn tap44" type="submit">${S.lang === "bn" ? "খুঁজুন" : "Track"}</button></form>
-    ${q && !found.length ? `<div class="empty"><div class="big"></div>
+    ${q && !found.length ? `<div class="empty"><div class="big" aria-hidden="true">${IC.pin}</div>
       <h2 style="color:#034746;font-size:var(--fs-4);margin-bottom:4px">${S.lang === "bn" ? "এই নম্বরে কোনো order পাওয়া যায়নি" : "No order found"}</h2>
       <p>${S.lang === "bn" ? "নম্বরটা আবার দেখে চেষ্টা করুন।" : "Please check the number and try again."}</p></div>` : ""}
     ${found.map(o => `<div class="panel" style="margin-bottom:16px">
@@ -1620,7 +1646,7 @@ function trackHTML(){
         ${t("total")} ${money(o.total)} (${PAY[o.pay][S.lang]})</p>
       <div class="timeline">${STATUS.map((s, i) => `
         <div class="tl-step ${i < o.status ? "done" : i === o.status ? "now" : "pending"}">
-          <div class="tl-dot">${i < o.status ? "" : s.ic}</div>
+          <div class="tl-dot" aria-hidden="true">${i < o.status ? IC.check : s.ic}</div>
           <div><b>${s[S.lang]}</b><small>${i <= o.status
             ? (S.lang === "bn" ? "সম্পন্ন / চলমান" : "Done / in progress")
             : (S.lang === "bn" ? "এখনো হয়নি" : "Pending")}</small></div>
@@ -1631,10 +1657,10 @@ function trackHTML(){
 /* ---------- Wishlist / Account ---------- */
 function wishlistHTML(){
   const list = S.wishlist.map(findP).filter(Boolean);
-  return `<div class="wrap"><div class="page-title"><h1> ${t("wishlist")}</h1>
+  return `<div class="wrap"><div class="page-title"><h1>${headIc(IC.heart)}${t("wishlist")}</h1>
     <p>${list.length} ${t("results")}</p></div>
     ${list.length ? `<div class="grid" style="padding-bottom:28px">${list.map(cardHTML).join("")}</div>`
-      : `<div class="empty"><div class="big"></div><h2 style="color:#034746;font-size:var(--fs-4);margin-bottom:4px">${S.lang === "bn" ? "পছন্দের তালিকা খালি" : "Wishlist is empty"}</h2>
+      : `<div class="empty"><div class="big" aria-hidden="true">${IC.heart}</div><h2 style="color:#034746;font-size:var(--fs-4);margin-bottom:4px">${S.lang === "bn" ? "পছন্দের তালিকা খালি" : "Wishlist is empty"}</h2>
          <p style="margin-top:12px"><button class="btn tap44" onclick="openShop('all')">${t("startShop")}</button></p></div>`}
   </div>`;
 }
@@ -1642,7 +1668,7 @@ let authTab = "login";
 function accountHTML(){
   if (S.user){
     const mine = S.orders.filter(o => o.phone === S.user.phone);
-    return `<div class="wrap"><div class="page-title"><h1> ${esc(S.user.name)}</h1>
+    return `<div class="wrap"><div class="page-title"><h1>${headIc(IC.user)}${esc(S.user.name)}</h1>
       <p>${esc(S.user.phone)} ${S.user.email ? "• " + esc(S.user.email) : ""} <span class="demo-badge">DEMO ACCOUNT</span></p></div>
       <div class="two-col">
         <div class="panel"><h2>${S.lang === "bn" ? "আমার অর্ডার" : "My Orders"} (${mine.length})</h2>
@@ -1737,19 +1763,20 @@ function infoHTML(){
 
 /* ---------- Admin panel ---------- */
 function adminHTML(){
-  const tabLabel = { dash:S.lang === "bn" ? " ড্যাশবোর্ড" : " Dashboard",
-    products:S.lang === "bn" ? " পণ্য" : " Products", orders:S.lang === "bn" ? " অর্ডার" : " Orders",
-    customers:S.lang === "bn" ? " ক্রেতা" : " Customers",
-    ai:S.lang === "bn" ? " AI অটোমেশন" : " AI Automation",
-    pay:S.lang === "bn" ? " পেমেন্ট সেটিংস" : " Payment Settings" };
-  const tabs = ["dash","products","orders","customers","ai","pay"].map(k => [k, tabLabel[k]]);
-  return `<div class="wrap"><div class="page-title"><h1> ${t("admin")} <span class="demo-badge">DEMO</span></h1>
+  const tabLabel = { dash:S.lang === "bn" ? "ড্যাশবোর্ড" : "Dashboard",
+    products:S.lang === "bn" ? "পণ্য" : "Products", orders:S.lang === "bn" ? "অর্ডার" : "Orders",
+    customers:S.lang === "bn" ? "ক্রেতা" : "Customers",
+    ai:S.lang === "bn" ? "AI অটোমেশন" : "AI Automation",
+    pay:S.lang === "bn" ? "পেমেন্ট সেটিংস" : "Payment Settings" };
+  const tabIcon = { dash:IC.chart, products:IC.box, orders:IC.list, customers:IC.users, ai:IC.chat, pay:IC.cash };
+  const tabs = ["dash","products","orders","customers","ai","pay"].map(k => [k, tabLabel[k], tabIcon[k]]);
+  return `<div class="wrap"><div class="page-title"><h1>${headIc(IC.gear)}${t("admin")} <span class="demo-badge">DEMO</span></h1>
     <p>${S.lang === "bn" ? "এখানে বদল করলে shop-এ সঙ্গে সঙ্গে দেখা যাবে। তথ্য এই browser-এ save থাকে।"
                          : "Changes appear in the shop instantly. Data is saved in this browser."}</p></div>
     ${roleSwitcher("admin")}
     <div class="admin-layout">
-      <aside class="admin-side" role="region" aria-label="${S.lang === "bn" ? "অ্যাডমিন মেনু — পাশে স্ক্রল করুন" : "Admin menu — scroll sideways"}">${tabs.map(([k, l]) =>
-        `<button class="tap44 ${S.adminTab === k ? "active" : ""}" ${S.adminTab === k ? 'aria-current="page"' : ""} onclick="S.adminTab='${k}';render()">${l}</button>`).join("")}${scrollHint()}</aside>
+      <aside class="admin-side" role="region" aria-label="${S.lang === "bn" ? "অ্যাডমিন মেনু — পাশে স্ক্রল করুন" : "Admin menu — scroll sideways"}">${tabs.map(([k, l, ic]) =>
+        `<button class="tap44 ${S.adminTab === k ? "active" : ""}" ${S.adminTab === k ? 'aria-current="page"' : ""} onclick="S.adminTab='${k}';render()">${headIc(ic)}${l}</button>`).join("")}${scrollHint()}</aside>
       <div>${adminTabHTML()}</div>
     </div></div>`;
 }
@@ -1772,7 +1799,7 @@ function adminTabHTML(){
       ${orderTable(S.orders.slice(0, 5))}</div>`;
   }
   if (S.adminTab === "products"){
-    return `<div class="panel"><h2> ${S.lang === "bn" ? "পণ্য" : "Products"} (${S.products.length})</h2>
+    return `<div class="panel"><h2>${headIc(IC.box)}${S.lang === "bn" ? "পণ্য" : "Products"} (${S.products.length})</h2>
       <div class="table-scroll" tabindex="0" role="region" aria-label="${S.lang === "bn" ? "পণ্যের তালিকা — পাশে স্ক্রল করুন" : "Product list — scroll sideways"}"><table><tr><th></th><th>${S.lang === "bn" ? "নাম" : "Name"}</th>
         <th>${S.lang === "bn" ? "দাম ৳" : "Price"}</th><th>${S.lang === "bn" ? "স্টক" : "Stock"}</th><th></th></tr>
       ${S.products.map(p => `<tr><td><img src="${p.img}"${imgWH(p.img)} alt="${esc(pName(p))}"></td>
@@ -1786,7 +1813,7 @@ function adminTabHTML(){
         <td><button class="remove-btn tap44" aria-label="${S.lang === "bn" ? "বাদ দিন" : "Delete"}: ${esc(pName(p))}" onclick="adminDelete(${p.id})"></button></td></tr>`).join("")}
       </table>${scrollHint()}</div></div>
     <form class="panel form-grid" style="margin-top:16px" onsubmit="adminAdd(event)">
-      <h2> ${S.lang === "bn" ? "নতুন product যোগ করুন" : "Add product"}</h2>
+      <h2>${headIc(IC.spark)}${S.lang === "bn" ? "নতুন product যোগ করুন" : "Add product"}</h2>
       <div class="field"><label for="addName">${S.lang === "bn" ? "নাম" : "Name"} *</label>
         <input id="addName" name="name" required autocomplete="off" aria-label="${S.lang === "bn" ? "নতুন পণ্যের নাম" : "New product name"}" placeholder="${S.lang === "bn" ? "পণ্যের নাম লিখুন" : "Product name"}"></div>
       <div style="display:grid;grid-template-columns:1fr 1fr;gap:12px">
@@ -1821,7 +1848,7 @@ function adminTabHTML(){
     const list = S.orders.filter(o =>
       (S.orderFilter === "all" || o.status === Number(S.orderFilter)) &&
       (!S.orderSearch || (o.id + o.name + o.phone).toLowerCase().includes(S.orderSearch.toLowerCase())));
-    return `<div class="panel"><h2> ${S.lang === "bn" ? "অর্ডার ব্যবস্থাপনা" : "Order Management"} (${list.length}/${S.orders.length})</h2>
+    return `<div class="panel"><h2>${headIc(IC.list)}${S.lang === "bn" ? "অর্ডার ব্যবস্থাপনা" : "Order Management"} (${list.length}/${S.orders.length})</h2>
       <div class="toolbar" style="box-shadow:none;margin-bottom:12px">
         <div class="chips">${[["all", S.lang === "bn" ? "সব" : "All"], ...STATUS.map((s, i) => [String(i), s[S.lang]])]
           .map(([k, l]) => `<button class="chip tap44 ${S.orderFilter === k ? "active" : ""}" aria-pressed="${S.orderFilter === k}"
@@ -1835,14 +1862,14 @@ function adminTabHTML(){
         : "Status changes reflect on the tracking page."}</p></div>`;
   }
   if (S.adminTab === "customers")
-    return `<div class="panel"><h2> ${S.lang === "bn" ? "ক্রেতা" : "Customers"} (${customers.length})</h2>
+    return `<div class="panel"><h2>${headIc(IC.users)}${S.lang === "bn" ? "ক্রেতা" : "Customers"} (${customers.length})</h2>
       <div class="table-scroll" tabindex="0" role="region" aria-label="${S.lang === "bn" ? "ক্রেতার তালিকা — পাশে স্ক্রল করুন" : "Customer list — scroll sideways"}"><table><tr><th>${S.lang === "bn" ? "নাম" : "Name"}</th><th>${S.lang === "bn" ? "মোবাইল" : "Mobile"}</th>
         <th>${S.lang === "bn" ? "ঠিকানা" : "Address"}</th><th>${S.lang === "bn" ? "অর্ডার" : "Orders"}</th></tr>
       ${customers.map(c => `<tr><td><b>${esc(demoName(c))}</b></td><td>${esc(c.phone)}</td>
         <td>${esc(demoAddr(c))}</td><td>${S.orders.filter(o => o.phone === c.phone).length}</td></tr>`).join("")}
       </table>${scrollHint()}</div></div>`;
   if (S.adminTab === "ai")
-    return `<div class="panel"><h2> ${S.lang === "bn" ? "AI অটোমেশন" : "AI Automation"}</h2>
+    return `<div class="panel"><h2>${headIc(IC.chat)}${S.lang === "bn" ? "AI অটোমেশন" : "AI Automation"}</h2>
       <div class="demo-note">${S.lang === "bn"
         ? "Demo AI: website chat-এ নিয়ম-ভিত্তিক উত্তর দেয় (দাম product data থেকে আসল)। আসল WhatsApp/Messenger AI-এর জন্য client-এর API/channel লাগবে।"
         : "Demo AI: rule-based website chat. Real WhatsApp/Messenger AI needs client API/channel."}</div>
@@ -1856,7 +1883,7 @@ function adminTabHTML(){
         <button class="btn tap44" type="submit">${S.lang === "bn" ? "Save করুন" : "Save"}</button></form>
       <p style="margin-top:16px"><button class="btn ghost tap44" onclick="toggleChat(true)"> ${S.lang === "bn" ? "AI chat test করুন" : "Test AI chat"}</button></p></div>`;
   // payment settings
-  return `<div class="panel"><h2> ${S.lang === "bn" ? "পেমেন্ট সেটিংস" : "Payment Settings"}</h2>
+  return `<div class="panel"><h2>${headIc(IC.cash)}${S.lang === "bn" ? "পেমেন্ট সেটিংস" : "Payment Settings"}</h2>
     <div class="demo-note">${S.lang === "bn"
       ? "Demo mode: আসল টাকা নেওয়া হয় না। আসল বিকাশ/নগদ/card চালু করতে client-এর merchant/gateway account লাগবে।"
       : "Demo mode: no real money. Live payment needs client merchant/gateway accounts."}</div>
@@ -1882,7 +1909,7 @@ function orderTable(list){
       <td><b>${money(o.total)}</b></td><td>${PAY[o.pay][S.lang]}</td>
       <td><select class="tap44" id="status-${o.id}" name="status-${o.id}" autocomplete="off" aria-label="${S.lang === "bn" ? "অবস্থা" : "Status"}: ${o.id}" onchange="adminStatus('${o.id}',this.value)" style="border:1.5px solid var(--border);border-radius:9px;padding:8px">
         ${STATUS.map((s, i) => `<option value="${i}" ${o.status === i ? "selected" : ""}>${s[S.lang]}</option>`).join("")}
-      </select><br><button class="invoice-btn tap44" onclick="showInvoice('${o.id}')"> ${S.lang === "bn" ? "ইনভয়েস" : "Invoice"}</button></td></tr>`).join("")}</table>${scrollHint()}</div>`;
+      </select><br><button class="invoice-btn tap44" onclick="showInvoice('${o.id}')">${headIc(IC.list)}${S.lang === "bn" ? "ইনভয়েস" : "Invoice"}</button></td></tr>`).join("")}</table>${scrollHint()}</div>`;
 }
 
 function showInvoice(id){
@@ -2000,11 +2027,11 @@ function saveDelivery(e){
 /* ---------- Dashboard গুলো: Host / Delivery Man / Cashier (Demo) ---------- */
 function roleSwitcher(active){
   const bn = S.lang === "bn";
-  const roles = bn ? [["host"," হোস্ট"],["admin"," অ্যাডমিন"],["delivery"," ডেলিভারি ম্যান"],["cashier"," ক্যাশিয়ার / POS"]]
-    : [["host"," Host"],["admin"," Admin"],["delivery"," Delivery Man"],["cashier"," Cashier / POS"]];
+  const roles = bn ? [["host","হোস্ট",IC.home],["admin","অ্যাডমিন",IC.grid],["delivery","ডেলিভারি ম্যান",IC.truck],["cashier","ক্যাশিয়ার / POS",IC.cash]]
+    : [["host","Host",IC.home],["admin","Admin",IC.grid],["delivery","Delivery Man",IC.truck],["cashier","Cashier / POS",IC.cash]];
   return `<div class="role-switcher" role="region" aria-label="${bn ? "প্যানেল বাছুন — পাশে স্ক্রল করুন" : "Choose panel — scroll sideways"}">
     <span class="role-logo"><img src="assets/logo-small.png" width="192" height="192" alt="Nejjo Fashion logo"></span>
-    ${roles.map(([k, l]) => `<button class="tap44 ${active === k ? "active" : ""}" ${active === k ? 'aria-current="page"' : ""} onclick="go('${k}')">${l}</button>`).join("")}${scrollHint()}
+    ${roles.map(([k, l, ic]) => `<button class="tap44 ${active === k ? "active" : ""}" ${active === k ? 'aria-current="page"' : ""} onclick="go('${k}')">${headIc(ic)}${l}</button>`).join("")}${scrollHint()}
     <span class="demo-badge">DEMO PANEL</span>
     <small>${bn ? "আসল site-এ প্রতিটা panel-এ আলাদা login লাগবে" : "Live site needs separate logins"}</small>
   </div>`;
@@ -2026,7 +2053,7 @@ function hostHTML(){
   const maxSold = Math.max(1, ...byCat.map(x => x.sold));
   const payCount = k => S.orders.filter(o => o.pay === k).length;
   return `<div class="wrap dash-page">
-    <div class="page-title"><h1> ${bn ? "Host Dashboard — মালিকের সারাংশ" : "Host Dashboard"} <span class="demo-badge">DEMO</span></h1>
+    <div class="page-title"><h1>${headIc(IC.home)}${bn ? "Host Dashboard — মালিকের সারাংশ" : "Host Dashboard"} <span class="demo-badge">DEMO</span></h1>
       <p>${bn ? "পুরো ব্যবসার এক নজরে ছবি। সব panel-এর data এখানে একসঙ্গে মেলে।" : "Whole business at a glance."}</p></div>
     ${roleSwitcher("host")}
     <div class="stat-grid">
@@ -2075,7 +2102,7 @@ function deliveryHTML(){
       ${o.status === 3 ? `<span class="free"> ${bn ? "শেষ" : "Done"}</span>` : ""}
     </div></div>`;
   return `<div class="wrap dash-page">
-    <div class="page-title"><h1> ${bn ? "ডেলিভারি ম্যান ড্যাশবোর্ড" : "Delivery Dashboard"} <span class="demo-badge">DEMO</span></h1>
+    <div class="page-title"><h1>${headIc(IC.truck)}${bn ? "ডেলিভারি ম্যান ড্যাশবোর্ড" : "Delivery Dashboard"} <span class="demo-badge">DEMO</span></h1>
       <p>${bn ? "আজকের delivery তালিকা, ঠিকানা, COD টাকা আর দিনের আয় — এক জায়গায়।" : "Today's deliveries, COD cash and earnings."}</p></div>
     ${roleSwitcher("delivery")}
     <div class="stat-grid">
@@ -2086,7 +2113,7 @@ function deliveryHTML(){
     </div>
     <h2 class="dash-h2">${bn ? "বাকি delivery" : "Remaining deliveries"} (${active.length})</h2>
     ${active.length ? `<div class="delivery-grid">${active.map(card).join("")}</div>`
-      : `<div class="empty"><div class="big"></div><h3>${bn ? "সব delivery শেষ!" : "All delivered!"}</h3></div>`}
+      : `<div class="empty"><div class="big" aria-hidden="true">${IC.truck}</div><h3>${bn ? "সব delivery শেষ!" : "All delivered!"}</h3></div>`}
     ${done.length ? `<h2 class="dash-h2">${bn ? "সম্পন্ন" : "Completed"} (${done.length})</h2>
       <div class="delivery-grid">${done.map(card).join("")}</div>` : ""}
     <p class="muted" style="margin-top:16px">${bn
@@ -2135,7 +2162,7 @@ function cashierHTML(){
   const cash = Number(S.posCash) || 0;
   const todaySales = S.orders.filter(o => o.pos).reduce((v, o) => v + o.total, 0);
   return `<div class="wrap dash-page">
-    <div class="page-title"><h1> ${bn ? "ক্যাশিয়ার ড্যাশবোর্ড / POS" : "Cashier / POS"} <span class="demo-badge">DEMO</span></h1>
+    <div class="page-title"><h1>${headIc(IC.cash)}${bn ? "ক্যাশিয়ার ড্যাশবোর্ড / POS" : "Cashier / POS"} <span class="demo-badge">DEMO</span></h1>
       <p>${bn ? "দোকানে বসে বিক্রি: product বাছুন, bill করুন, payment নিন (Demo)।" : "In-store billing (Demo)."}</p></div>
     ${roleSwitcher("cashier")}
     <div class="stat-grid">
@@ -2157,7 +2184,7 @@ function cashierHTML(){
         </div>
         <div class="pos-grid" id="posGrid">${posGridHTML()}
         </div></div>
-      <aside class="panel pos-bill"><h2> ${bn ? "বিল" : "Bill"}</h2>
+      <aside class="panel pos-bill"><h2>${headIc(IC.list)}${bn ? "বিল" : "Bill"}</h2>
         ${S.pos.length ? S.pos.map((i, idx) => { const p = findP(i.id); return p ? `
           <div class="sum-row"><span>${esc(pName(p))}<br><small class="muted">${money(p.price)} × ${i.qty}</small></span>
             <span class="pos-qty"><button class="tap44" aria-label="${bn ? "পরিমাণ কমান" : "Decrease quantity"}: ${esc(pName(p))}" onclick="posQty(${idx},-1)">−</button><b aria-live="polite">${i.qty}</b>
@@ -2265,21 +2292,22 @@ function startChat(){
       <button class="x-btn tap44" aria-label="${closeLabel()}" onclick="toggleChat(false)"></button></div>
     <div class="chat-msgs" id="chatMsgs" aria-live="polite" aria-label="${S.lang === "bn" ? "Chat বার্তা" : "Chat messages"}"></div>
     <div class="quick-row" role="group" aria-label="${S.lang === "bn" ? "তাড়াতাড়ি প্রশ্ন — পাশে স্ক্রল করুন" : "Quick questions — scroll sideways"}">
-      <button class="tap44" onclick="askChat('${S.lang === "bn" ? "দাম জানতে চাই" : "I want prices"}')"> ${S.lang === "bn" ? "দাম জানতে চাই" : "Prices"}</button>
-      <button class="tap44" onclick="askChat('delivery')"> ${S.lang === "bn" ? "ডেলিভারি" : "Delivery"}</button>
-      <button class="tap44" onclick="askChat('payment')"> ${S.lang === "bn" ? "পেমেন্ট" : "Payment"}</button>
-      <button class="tap44" onclick="askChat('${S.lang === "bn" ? "অর্ডার করব কীভাবে" : "How to order"}')"> ${S.lang === "bn" ? "অর্ডার" : "Order"}</button>
-      <button class="tap44" onclick="askChat('return')">${S.lang === "bn" ? "ফেরত" : "Return"}</button>
-      <button class="tap44" onclick="askChat('${S.lang === "bn" ? "size কত হবে" : "What size"}')">${S.lang === "bn" ? "সাইজ" : "Size"}</button>
-      <button class="tap44" onclick="askChat('offer')">${S.lang === "bn" ? "অফার" : "Offer"}</button>
-      <button class="tap44" onclick="askChat('track')">${S.lang === "bn" ? "ট্র্যাক" : "Track"}</button>
-      <button class="tap44" onclick="askChat('${S.lang === "bn" ? "মানুষের সঙ্গে কথা বলব" : "Talk to human"}')">${S.lang === "bn" ? "মানুষ" : "Human"}</button>
+      <button class="tap44" onclick="askChat('${S.lang === "bn" ? "দাম জানতে চাই" : "I want prices"}')">${headIc(IC.tag)}${S.lang === "bn" ? "দাম জানতে চাই" : "Prices"}</button>
+      <button class="tap44" onclick="askChat('delivery')">${headIc(IC.truck)}${S.lang === "bn" ? "ডেলিভারি" : "Delivery"}</button>
+      <button class="tap44" onclick="askChat('payment')">${headIc(IC.cash)}${S.lang === "bn" ? "পেমেন্ট" : "Payment"}</button>
+      <button class="tap44" onclick="askChat('${S.lang === "bn" ? "অর্ডার করব কীভাবে" : "How to order"}')">${headIc(IC.box)}${S.lang === "bn" ? "অর্ডার" : "Order"}</button>
+      <button class="tap44" onclick="askChat('return')">${headIc(IC.undo)}${S.lang === "bn" ? "ফেরত" : "Return"}</button>
+      <button class="tap44" onclick="askChat('${S.lang === "bn" ? "size কত হবে" : "What size"}')">${headIc(IC.ruler)}${S.lang === "bn" ? "সাইজ" : "Size"}</button>
+      <button class="tap44" onclick="askChat('offer')">${headIc(IC.gift)}${S.lang === "bn" ? "অফার" : "Offer"}</button>
+      <button class="tap44" onclick="askChat('track')">${headIc(IC.pin)}${S.lang === "bn" ? "ট্র্যাক" : "Track"}</button>
+      <button class="tap44" onclick="askChat('${S.lang === "bn" ? "মানুষের সঙ্গে কথা বলব" : "Talk to human"}')">${headIc(IC.user)}${S.lang === "bn" ? "মানুষ" : "Human"}</button>
       ${scrollHint()}
     </div>
     <form class="chat-input" onsubmit="sendChat(event)">
       <label class="sr-only" for="chatText" style="position:absolute;left:-9999px">${S.lang === "bn" ? "আপনার প্রশ্ন লিখুন" : "Type your question"}</label>
       <input id="chatText" name="chat-question" autocomplete="off" placeholder="${S.lang === "bn" ? "লিখুন… যেমন: থ্রি পিসের দাম কত?" : "Type… e.g. Three piece price?"}">
       <button type="submit" class="tap44" aria-label="${S.lang === "bn" ? "পাঠান" : "Send"}"><svg viewBox="0 0 24 24" width="19" height="19" fill="currentColor" aria-hidden="true"><path d="M3.4 20.4 21.8 12 3.4 3.6l-.01 6.53L14 12 3.39 13.87z"/></svg></button></form>`;
+  markScrollRows();
   botSay(S.settings.aiGreeting || (S.lang === "bn"
     ? "আসসালামু আলাইকুম!  আমি Nejjo Fashion-এর AI সহকারী (Demo)। পোশাকের দাম, delivery, payment বা অর্ডার নিয়ে যা জানতে চান লিখুন — সঙ্গে সঙ্গে উত্তর দিচ্ছি।"
     : "Hello!  I am the Nejjo Fashion AI assistant (Demo). Ask me about prices, delivery, payment or ordering."));
@@ -5768,6 +5796,8 @@ function render(){
     if (match && document.activeElement !== match) match.focus({ preventScroll:true });
   }
   renderCompareTray();
+  markScrollRows();
+  setTimeout(markScrollRows, 350); // font load-এর পর মাপ বদলালে আবার
   initReveal();
   if (S.view === "home"){ restartSlider(); startCountdown();
     $$("[data-count]").forEach(countUp); }
@@ -5824,7 +5854,24 @@ document.addEventListener("keydown", e => {
     loader.addEventListener("click", hideLoader);
     setTimeout(hideLoader, matchMedia("(prefers-reduced-motion: reduce)").matches ? 250 : 1600);
   }
+  window.addEventListener("resize", markScrollRows);
+  // সারির নিজের scroll (capture — scroll bubble করে না)
+  document.addEventListener("scroll", e => {
+    const el = e.target;
+    if (el && el.classList && (el.classList.contains("catnav-in") ||
+        el.classList.contains("quick-row") || el.classList.contains("admin-side")))
+      el.classList.toggle("at-end", el.scrollLeft + el.clientWidth >= el.scrollWidth - 2);
+  }, true);
+  let fabDimTimer = null;
   window.addEventListener("scroll", () => {
+    // scroll-এর সময় chat FAB হালকা হয়ে যাবে — নিচের লেখা পড়া যাবে;
+    // থামলে আবার স্পষ্ট (chat খোলা থাকলে হালকা হবে না)
+    const fabEl = $("#chatFab"), chatEl = $("#chatBox");
+    if (fabEl && !(chatEl && chatEl.classList.contains("show"))){
+      fabEl.classList.add("fab-dim");
+      clearTimeout(fabDimTimer);
+      fabDimTimer = setTimeout(() => fabEl.classList.remove("fab-dim"), 650);
+    }
     const b = $("#toTop");
     if (b){ const showTop = window.scrollY > 600;
       b.classList.toggle("show", showTop);

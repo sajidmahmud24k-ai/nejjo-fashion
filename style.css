@@ -2674,3 +2674,337 @@ button svg,a svg{width:18px;height:18px;flex:0 0 auto}
 @media(max-width:760px){button.hero-arrow.tap44{display:none}}
 /* Round 7 integration: catnav relative অবস্থায় top offset hero-র উপরে উঠে kicker ঢাকছিল */
 .catnav{top:0}
+
+/* ============================================================
+   ROUND 8 RESTORE FIX — Sajid-এর নির্দেশ: আগের সব feature/লেখা/
+   ছবি/icon/animation/font/structure থাকবে, একটাও বাদ নয়;
+   ওগুলো রেখেই size/design/icon গুছিয়ে ঠিক করা।
+   Round 7-এর ভালো fix (width/height, aria, contrast, tap) রয়ে গেছে।
+   ============================================================ */
+:root{--display:"Playfair Display","Noto Serif Bengali",Georgia,serif;
+  --serif:"Noto Serif Bengali","Playfair Display",Georgia,serif}
+.brand-name{font-family:var(--display)}
+
+/* --- 1+3: Social icon — glyph কেন্দ্রে, পুরো brand রং, 5টাই সব size-এ --- */
+.topbar .soc,.footer-social .soc{display:inline-flex;align-items:center;justify-content:center;
+  position:relative;color:#FFFFFF;background:transparent;border:none;box-shadow:none}
+.topbar .soc{width:40px;height:40px;flex:0 0 40px}
+.footer-social .soc{width:44px;height:44px;flex:0 0 44px}
+.topbar .soc::before,.footer-social .soc::before{content:"";position:absolute;inset:2px;
+  border-radius:50%;background:var(--soc-bg);border:1px solid rgba(255,255,255,.35);
+  box-shadow:0 2px 8px rgba(3,71,70,.18);opacity:1}
+.topbar .soc svg,.footer-social .soc svg{position:relative;z-index:1;width:18px;height:18px;color:#FFFFFF}
+.footer-social .soc svg{width:19px;height:19px}
+.topbar .soc:hover,.footer-social .soc:hover{color:#FFFFFF;transform:translateY(-2px)}
+.topbar .soc:hover::before,.footer-social .soc:hover::before{background:var(--soc-bg);border-color:#C9A86A}
+.footer a.tap44:not(.soc){display:flex;justify-content:flex-start;align-items:center;gap:8px}
+.footer-social{display:flex;gap:8px;flex-wrap:wrap;margin-top:16px}
+.topbar-right{display:flex;align-items:center;gap:2px;flex-shrink:0}
+.topbar-phone{display:inline-flex;align-items:center;gap:6px;min-height:44px;padding:0 6px;margin:0}
+@media(max-width:900px){
+  .topbar-cod,.topbar-sep{display:none}
+  .slogan-full{display:none}.slogan-short{display:inline}
+  .topbar-slogan{display:block;white-space:nowrap}
+}
+@media(max-width:760px){
+  .topbar-in{display:flex;align-items:center;justify-content:space-between;gap:6px;padding:4px 10px;min-height:48px}
+  .topbar-slogan{display:block;font-size:13px;font-weight:700;color:#034746;white-space:nowrap}
+  .topbar-phone span{display:none} /* WhatsApp icon থাকে, aria-label-এ পুরো লেখা */
+  .topbar-phone{width:38px;height:44px;flex:0 0 38px;justify-content:center;padding:0}
+  .topbar .soc{width:36px;height:36px;flex:0 0 36px}
+  .topbar .soc::after{inset:-4px} /* দেখতে 36, tap 44 */
+  .topbar .soc-ms,.topbar .soc-yt{display:inline-flex}
+}
+@media(max-width:380px){
+  .topbar-in{gap:4px;padding:4px 8px}
+  .topbar-slogan{font-size:13px}
+  .topbar-phone{width:34px;flex-basis:34px}
+  .topbar .soc{width:32px;height:32px;flex:0 0 32px}
+  .topbar .soc::after{inset:-6px} /* tap 44 */
+  .topbar .soc svg{width:16px;height:16px}
+}
+
+/* --- 2: Gender/Season card আসল উচ্চতা ফেরত, লেখা card-এর ভিতরে --- */
+[role="button"].gender-card,[role="button"].season-card,[role="button"].cat-card,
+[role="button"].offer-card,[role="button"].card-img,[role="button"].journal-card,
+[role="button"].slide{min-height:0}
+.gender-card,.season-card{min-height:224px}
+.gender-card div,.season-card div{padding:18px}
+.gender-card h3,.season-card h3{font-size:26px;line-height:1.3;margin:4px 0 10px}
+.gender-card small,.season-card small{display:block;line-height:1.45}
+.gender-card .btn,.season-card .btn{min-height:44px}
+@media(max-width:760px){
+  .gender-card,.season-card{min-height:176px}
+  .gender-card div,.season-card div{padding:14px 48px 14px 14px}
+  .gender-card h3,.season-card h3{font-size:18px;margin:4px 0 8px}
+}
+@media(max-width:420px){
+  .gender-card,.season-card{min-height:168px}
+  .gender-card h3,.season-card h3{font-size:17px}
+}
+
+/* --- 4: ফেরত আসা icon-এর সাজ --- */
+.head-ic{display:inline-flex;align-items:center;justify-content:center;vertical-align:-3px;
+  margin-right:8px;color:#7A5E10;flex:0 0 auto}
+.head-ic svg{width:1em;height:1em}
+.kicker .head-ic,.gender-card .head-ic,.season-card .head-ic{color:#F1E5CB}
+.newsletter .head-ic{color:#F1E5CB}
+.empty .big{display:grid;place-items:center;color:#034746}
+.empty .big svg{width:34px;height:34px}
+.empty .big:empty::before{content:none}
+.pay-modal-ic{width:72px;height:72px;margin:0 auto 10px;border-radius:50%;background:#EDF5EF;
+  border:1px solid #DCE8E0;display:grid;place-items:center;color:#034746}
+.pay-modal-ic svg{width:34px;height:34px}
+.radio-card b{display:flex;align-items:center;gap:8px}
+.radio-card b svg{width:20px;height:20px;color:#034746;flex:0 0 auto}
+.tl-dot svg{width:16px;height:16px}
+.setting-row b{display:flex;align-items:center;gap:8px}
+.setting-row b svg{width:20px;height:20px;color:#034746;flex:0 0 auto}
+.admin-side button,.role-switcher button{display:inline-flex;align-items:center;gap:2px}
+.admin-side .head-ic,.role-switcher .head-ic{color:inherit}
+.quick-row .head-ic{margin-right:6px;color:#034746}
+
+/* --- 5: Header logo 40px, hero kicker/arrow/pause/scroll-hint --- */
+.logo-full{width:44px;height:44px;flex:0 0 44px}
+@media(max-width:760px){
+  .logo-full{width:40px;height:40px;flex:0 0 40px}
+  .brand-name{font-size:16px;white-space:nowrap}
+  .demo-badge{font-size:13px;padding:3px 7px}
+  .header-in{gap:6px;padding:6px 10px}
+}
+.slide-text{justify-content:center;padding-top:28px;padding-bottom:56px}
+.slide-text .kicker{max-width:100%}
+@media(max-width:760px){
+  .hero-box{min-height:300px}
+  .slide img{min-height:300px;max-height:320px}
+  .slide-text{padding:20px 18px 54px;max-width:100%}
+  .slide-text h1{font-size:26px;line-height:1.3;margin:8px 0}
+  .slide-text p{font-size:14px;line-height:1.5;margin-bottom:12px}
+}
+@media(max-width:380px){
+  .hero-box{min-height:292px}
+  .slide img{min-height:292px;max-height:312px}
+  .slide-text h1{font-size:24px}
+}
+@media(min-width:601px) and (max-width:820px){
+  button.hero-arrow.tap44{display:grid;width:40px;height:40px;flex:0 0 40px}
+  .hero-arrow.prev{left:10px}.hero-arrow.next{right:10px}
+  .slide-text{padding-left:64px;padding-right:64px}
+}
+@media(max-width:600px){button.hero-arrow.tap44{display:none}}
+.hero-pause{width:36px;height:36px;min-height:36px;min-width:36px;right:12px;bottom:50px;
+  background:rgba(255,255,255,.92);color:#034746;font-size:12px;border:1px solid #DCE8E0;
+  box-shadow:0 4px 14px rgba(3,71,70,.18)}
+.hero-pause::after{content:"";position:absolute;inset:-4px;border-radius:50%} /* tap 44 */
+.scroll-hint{width:22px!important;height:22px!important;font-size:15px!important;
+  background:rgba(3,71,70,.82)!important;box-shadow:0 2px 8px rgba(3,71,70,.25)!important}
+.catnav-in,.quick-row,.admin-side{padding-right:34px}
+.quick-row{-webkit-mask-image:none;mask-image:none}
+.role-switcher .scroll-hint{display:none} /* 2x2 grid-এ সব দেখা যায়, pill লাগে না */
+@media(min-width:761px){.role-switcher .scroll-hint{display:none}}
+
+/* --- 6: Shop filter — dot ছোট, tap 44, পণ্য প্রথম screen-এ --- */
+.colour-dot.tap44{width:28px;height:28px;min-width:28px;min-height:28px;flex:0 0 28px;
+  border:2px solid #FFFFFF;background-clip:border-box;position:relative;
+  box-shadow:0 0 0 1px #C4D6CB}
+.colour-dot::after{content:"";position:absolute;inset:-8px;border-radius:50%} /* tap 44 */
+.colour-dot.active{border-color:#FFFFFF;box-shadow:0 0 0 2px #FFFFFF,0 0 0 4.5px #034746}
+.colour-filter{gap:10px;align-items:center}
+.toolbar{gap:10px}
+@media(max-width:700px){
+  .toolbar{display:flex;flex-direction:column;align-items:stretch;gap:10px;padding:12px}
+  .toolbar .filter-group{width:100%}
+  .colour-filter{gap:12px 10px}
+}
+
+/* --- 7: Footer গোছানো — link tap ঠিক, contact পড়া যায় --- */
+.footer-in{padding:32px 16px 18px;gap:24px}
+.footer h3{margin-bottom:8px}
+.footer a.tap44:not(.soc){min-height:44px;padding:6px 0;line-height:1.45}
+.footer a.tap44:not(.soc) svg{width:18px;height:18px;flex:0 0 auto}
+.footer p{line-height:1.65;overflow-wrap:break-word}
+@media(max-width:760px){
+  .footer-in{grid-template-columns:1fr 1fr;padding:26px 14px 12px;gap:18px 16px}
+  .footer-in>div:first-child{grid-column:1/-1}
+  .footer-in>div:last-child{grid-column:1/-1}
+  .footer a.tap44:not(.soc){min-height:44px;padding:5px 0}
+}
+@media(min-width:761px) and (max-width:1020px){
+  .footer-in{grid-template-columns:1.3fr 1fr 1fr;gap:20px}
+  .footer-in>div:last-child{grid-column:1/-1}
+}
+
+/* --- 8: Bundle / sticky / chat / admin গোছানো --- */
+.bundle-card{display:flex;flex-direction:column}
+.bundle-imgs{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:12px}
+.bundle-imgs img{width:100%;height:100%;aspect-ratio:1/.92;object-fit:cover;border-radius:12px;min-width:0}
+.bundle-card p{min-height:0;line-height:1.55;overflow-wrap:break-word}
+.bundle-card .btn{margin-top:auto}
+.bottombar{background:#FFFFFF;border-top:1px solid #DCE8E0;box-shadow:0 -4px 18px rgba(3,71,70,.08)}
+.sticky-buy{background:#FFFFFF;box-shadow:0 -6px 22px rgba(3,71,70,.14)}
+@media(max-width:760px){
+  .sticky-buy{bottom:calc(64px + env(safe-area-inset-bottom,0px));min-height:64px;
+    padding:8px 12px;gap:8px}
+  .sticky-buy>div{min-width:0}
+  .sticky-buy .old-price,.sticky-buy small{display:none}
+  .sticky-buy b{font-size:17px;white-space:nowrap}
+}
+.chat-head{background:#FFFFFF;color:#17302E;border-bottom:1px solid #DCE8E0}
+.chat-head b{color:#034746}
+.chat-head small{color:#465A56;font-size:13px;font-weight:600}
+.quick-row{padding:8px 34px 8px 12px;gap:8px}
+.quick-row button{display:inline-flex;align-items:center;min-height:44px;padding:8px 14px;white-space:nowrap}
+@media(max-width:760px){
+  .role-switcher{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;padding:12px}
+  .role-switcher button{justify-content:center;white-space:normal;text-align:center;line-height:1.35}
+  .admin-side{display:flex;overflow-x:auto;gap:6px;padding:8px 34px 8px 8px;
+    -webkit-mask-image:none;mask-image:none}
+  .admin-side button{flex:0 0 auto;width:auto;white-space:nowrap;padding:8px 14px}
+}
+
+/* --- 10: Card লেখা ভিতরে সুন্দরভাবে --- */
+.card-body{padding:12px;gap:5px}
+.card-name{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;
+  min-height:2.8em;line-height:1.4;overflow-wrap:break-word;word-break:normal}
+.card-cat{line-height:1.4;overflow-wrap:break-word}
+.price-row{display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.card-meta{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}
+.stock-note{display:flex;align-items:center;line-height:1.4}
+.card-actions{gap:8px}
+.card-actions .btn{min-width:0;white-space:normal;line-height:1.3;text-align:center;justify-content:center}
+@media(max-width:420px){
+  .card-body{padding:10px 10px 12px}
+  .card-name{font-size:14px;-webkit-line-clamp:2;min-height:2.8em}
+}
+
+/* --- 11: সংখ্যা একই, উপস্থাপনা আকর্ষণীয় (badge/trust সাজ) --- */
+.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:16px}
+.stat-badge{background:#FFFFFF;border:1px solid #DCE8E0;border-top:3px solid #C9A86A;
+  border-radius:14px;padding:12px 10px;text-align:center;box-shadow:0 2px 10px rgba(3,71,70,.06)}
+.stat-badge .stat-ic{display:grid;place-items:center;width:38px;height:38px;margin:0 auto 6px;
+  border-radius:50%;background:#EDF5EF;color:#034746}
+.stat-badge .stat-ic.gold{color:#7A5E10;background:#F1E5CB}
+.stat-badge .stat-ic svg{width:20px;height:20px}
+.stats .stat-badge b{font-size:26px;color:#034746;display:block;line-height:1.25}
+.stats .stat-badge span{font-size:13px;color:#465A56;font-weight:700;line-height:1.4;display:block}
+@media(max-width:420px){.stats{gap:8px}.stats .stat-badge b{font-size:22px}}
+
+/* Section heading-এর দাগ ধারে কাটা নয় */
+.sec-head h2{padding-left:14px}
+.sec-head h2::before{left:2px}
+
+/* Round 8 যাচাই-সংশোধন: specificity — footer glyph কেন্দ্র, card উচ্চতা */
+.footer .footer-social a.soc.tap44{display:inline-flex;justify-content:center;align-items:center;
+  width:44px;height:44px;flex:0 0 44px}
+[role="button"].gender-card,[role="button"].season-card{min-height:224px}
+@media(max-width:760px){[role="button"].gender-card,[role="button"].season-card{min-height:176px}}
+@media(max-width:420px){[role="button"].gender-card,[role="button"].season-card{min-height:168px}}
+button.hero-pause.tap44{width:36px;height:36px;min-width:36px;min-height:36px}
+@media(max-width:700px){
+  .toolbar{display:flex;flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px 8px}
+  .toolbar select{flex:1 1 170px;width:auto}
+  .toolbar input[type=range]{flex:1 1 150px;width:auto}
+  .toolbar .filter-group{width:auto}
+  .toolbar .colour-filter{flex:1 1 100%}
+}
+
+/* Round 8 যাচাই-সংশোধন ২: tap44 min-width icon বড় করবে না */
+.topbar .soc,.footer-social .soc{min-width:0;min-height:0}
+.topbar-phone{min-width:0}
+.topbar-slogan{flex:0 1 auto;overflow:hidden;text-overflow:ellipsis}
+@media(max-width:380px){
+  [role="button"].gender-card,[role="button"].season-card{min-height:192px}
+  .gender-card div,.season-card div{padding:12px 42px 12px 12px}
+  .gender-card h3,.season-card h3{font-size:16px}
+}
+
+/* Round 8 যাচাই-সংশোধন ৩: scroll-hint লেখা ঢাকবে না */
+.scroll-hint{position:static!important;align-self:center;margin-left:2px}
+.role-switcher .scroll-hint{display:none!important}
+.catnav-in,.quick-row,.admin-side{padding-right:12px;
+  -webkit-mask-image:linear-gradient(90deg,#17302E calc(100% - 22px),transparent);
+  mask-image:linear-gradient(90deg,#17302E calc(100% - 22px),transparent)}
+.gender-card .btn,.season-card .btn{padding:8px 18px;font-size:14px}
+
+/* ============================================================
+   Round 8 শেষ ছোট fix (after2) — QA-র চোখে পড়া ৫ খুঁত
+   আগের সব feature/লেখা/icon/animation 그대로; শুধু গোছানো।
+   ============================================================ */
+
+/* --- 2: Chat FAB ছোট + স্বচ্ছ, লেখা পড়া যাবে; scroll-এ আরো হালকা --- */
+.chat-fab{width:46px;height:46px;right:14px;bottom:24px;
+  background:rgba(255,255,255,.86);backdrop-filter:blur(6px);-webkit-backdrop-filter:blur(6px);
+  border:1px solid #C9DCD2;color:#034746;box-shadow:0 6px 18px rgba(3,71,70,.20);
+  transition:opacity .25s ease,transform .25s ease,background .25s ease}
+.chat-fab svg{width:22px;height:22px}
+.chat-fab:hover,.chat-fab:focus-visible{background:#FFFFFF;opacity:1;transform:scale(1.05)}
+.chat-fab.fab-dim{opacity:.42;transform:scale(.92)}
+@media(max-width:760px){
+  .chat-fab{width:44px;height:44px;right:10px;
+    bottom:calc(70px + 10px + env(safe-area-inset-bottom,0px))}
+  /* product: sticky-buy bar-এর উপরে, নাম/রেটিং-এর গায়ে নয় */
+  body[data-view="product"] .chat-fab{right:10px;
+    bottom:calc(64px + 64px + 12px + env(safe-area-inset-bottom,0px))}
+  /* যেই লেখা FAB-এর নিচে পড়ত, তার ডানদিকে জায়গা ছাড়া */
+  .success-box{padding-right:58px}
+  .gender-card div,.season-card div{padding-right:52px}
+}
+
+/* --- 1: মোবাইলে product নাম/রেটিং/দাম প্রথম screen-এ পুরো, sticky/FAB ঢাকবে না --- */
+@media(max-width:760px){
+  .crumbs{padding:8px 0 0;line-height:1.45}
+  .crumbs a.tap44{min-height:38px;min-width:0;padding:4px 2px}
+  .pd{gap:10px;padding-top:6px}
+  .pd-gallery .main-img{width:100%;height:204px;max-height:204px;aspect-ratio:auto}
+  .pd-gallery .main-img img{object-position:50% 26%}
+  .thumbs{gap:8px;margin-top:8px}
+  .thumbs button{width:46px;height:54px;flex:0 0 46px}
+  .thumbs::after{flex:1 1 110px;font-size:12.5px;line-height:1.45}
+  .pd-gallery p{margin-top:6px!important;font-size:12.5px!important}
+  .pd-info h1{margin:2px 0 4px}
+  .pd-meta{margin-bottom:6px}
+  .pd-price{margin:4px 0}
+}
+@media(max-width:380px){
+  .pd-gallery .main-img{height:178px;max-height:178px}
+}
+
+/* --- 3: Scroll সারি — কাটা লেখা নয়, পরিষ্কার fade + › hint; শেষ pill পুরো দেখা --- */
+.catnav-in,.quick-row,.admin-side{
+  -webkit-mask-image:none;mask-image:none;padding-right:12px;scroll-padding-right:44px}
+.catnav-in .scroll-hint,.quick-row .scroll-hint,.admin-side .scroll-hint{
+  position:sticky!important;right:2px;flex:0 0 auto;align-self:center;z-index:3;
+  width:26px!important;height:26px!important;margin-left:4px;
+  background:transparent!important;color:transparent;font-size:0!important;box-shadow:none!important}
+.catnav-in .scroll-hint::before,.quick-row .scroll-hint::before,.admin-side .scroll-hint::before{
+  content:"";position:absolute;right:-12px;top:50%;transform:translateY(-50%);
+  width:64px;height:56px;pointer-events:none;
+  background:linear-gradient(90deg,rgba(255,255,255,0),rgba(255,255,255,.96) 62%)}
+.catnav-in .scroll-hint::after,.quick-row .scroll-hint::after,.admin-side .scroll-hint::after{
+  content:"›";position:absolute;inset:0;display:grid;place-items:center;border-radius:50%;
+  background:#034746;color:#FFFFFF;font-size:17px;line-height:1;
+  box-shadow:0 2px 8px rgba(3,71,70,.30);pointer-events:none}
+.catnav-in.no-scroll .scroll-hint,.quick-row.no-scroll .scroll-hint,
+.admin-side.no-scroll .scroll-hint{display:none!important}
+.catnav-in.at-end .scroll-hint,.quick-row.at-end .scroll-hint,
+.admin-side.at-end .scroll-hint{visibility:hidden}
+@media(min-width:761px){
+  /* desktop admin sidebar-এ পাশে scroll নেই — অযথা › pill নয় */
+  .admin-side .scroll-hint{display:none!important}
+}
+@media(min-width:1024px){
+  /* বড় screen-এ catnav-এর সব pill এক সারিতে পুরো দেখা যাবে */
+  .catnav-in{gap:6px}
+  .catnav-in .cat-pill{padding-left:10px;padding-right:10px}
+}
+
+/* --- 4: Newsletter-এর পর footer-এর আগে সাদা ফাঁক গোছানো --- */
+.app{padding-bottom:26px}
+.footer{margin-top:22px}
+@media(max-width:760px){
+  .app{padding-bottom:26px}
+  body:has(.sticky-buy) main{padding-bottom:26px}
+  body{padding-bottom:0}
+  .footer-bottom{padding-bottom:calc(88px + env(safe-area-inset-bottom,0px))}
+  body[data-view="product"] .footer-bottom{padding-bottom:calc(142px + env(safe-area-inset-bottom,0px))}
+}
