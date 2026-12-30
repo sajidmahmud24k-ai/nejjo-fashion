@@ -1,0 +1,63 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nejjo Fashion — মহিলা ও পুরুষদের প্রিমিয়াম পোশাক | সারা দেশে ক্যাশ অন ডেলিভারি (Demo)</title>
+<meta name="description" content="শাড়ি, থ্রি পিস, পাঞ্জাবি, গেঞ্জি, হুডি, প্যান্ট ও পাইজামা। সারা দেশে ক্যাশ অন ডেলিভারি, বিকাশ, নগদ ও কার্ড payment। Demo website.">
+<link rel="icon" href="assets/logo-full.png">
+<meta property="og:title" content="Nejjo Fashion — প্রিমিয়াম পোশাক (Demo)">
+<meta property="og:description" content="শাড়ি, থ্রি পিস, পাঞ্জাবি, গেঞ্জি, হুডি ও প্যান্ট। সারা দেশে ক্যাশ অন ডেলিভারি।">
+<meta property="og:type" content="website">
+<meta property="og:image" content="assets/banner-1.jpg">
+<link rel="stylesheet" href="assets/fonts/fonts.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="scrollProgress" aria-hidden="true"><i></i></div>
+
+<!-- Loading screen: full logo + shine + progress (CSS animation) -->
+<div id="loader" class="loader" aria-hidden="true">
+  <div class="loader-logo"><video id="loaderVideo" src="assets/logo-loading.mp4" poster="assets/logo-full.png" autoplay muted loop playsinline></video><img class="loader-fallback" src="assets/logo-full.png" alt="Nejjo Fashion logo"><span class="loader-shine"></span></div>
+  <div class="loader-name">Nejjo Fashion</div>
+  <div class="loader-slogan">প্রিমিয়াম পোশাক, সবার জন্য</div>
+  <div class="loader-bar"><i></i></div>
+</div>
+<button id="toTop" class="to-top" onclick="window.scrollTo({top:0,behavior:'smooth'})" aria-label="Back to top">↑</button>
+
+<!-- উপরের ছোট বার -->
+<div class="topbar" id="topbar"></div>
+
+<!-- Header: logo, search, wishlist, cart, account -->
+<header class="header" id="header"></header>
+
+<!-- Category menu -->
+<nav class="catnav" id="catnav"></nav>
+
+<!-- মূল অংশ: view অনুযায়ী এখানে page বদলায় -->
+<main id="app" class="app"></main>
+
+<!-- Footer -->
+<footer class="footer" id="footer"></footer>
+
+<!-- Mobile নিচের bar -->
+<nav class="bottombar" id="bottombar"></nav>
+
+<!-- Cart drawer (পাশ থেকে আসে) -->
+<div class="overlay" id="overlay"></div>
+<aside class="drawer" id="cartDrawer" aria-label="Cart"></aside>
+
+<!-- Modal (product quick view / payment / zoom) -->
+<div class="modal-wrap" id="modalWrap"></div>
+
+<!-- AI chat -->
+<button class="chat-fab" id="chatFab" aria-label="AI chat" onclick="toggleChat()"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H4l2.3-2.9A8 8 0 1 1 21 12z"/><circle cx="8.5" cy="12" r="1" fill="currentColor"/><circle cx="12.5" cy="12" r="1" fill="currentColor"/><circle cx="16.5" cy="12" r="1" fill="currentColor"/></svg><span class="chat-fab-dot"></span></button>
+<section class="chat-box" id="chatBox" aria-label="AI assistant"></section>
+
+<!-- Toast message -->
+<div class="toast" id="toast"></div>
+
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
